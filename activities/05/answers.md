@@ -1,6 +1,6 @@
 # Ask, Verify, Teach: Deep RL
 
-Pair number: · Partner 1: (name, student ID, AI tool) · Partner 2: (name, student ID, AI tool) · Partner 3 (group of 3 only):
+Pair number: · Partner 1: Zjann Henry T. Cuajotor, 2023-1949, Gemini · Partner 2: Johann Sebastian Y. Geromo, 2023-0238, Gemini · Partner 3 (group of 3 only):
 
 ## Warm-up (each partner, before comparing)
 
@@ -13,11 +13,16 @@ W1. In supervised learning someone gives you the right answer. What does a reinf
   W3. In a 3×3 grid where every move has a 10% chance to slip, would you rather walk next to a cliff or take a longer path through the middle? Why?
 - I would take the longer path through the middle. Personally I think that as like, the amount of moves get bigger and bigger, then maybe in average the uh chance of the slip happening is maybe worse?
 
-Partner 2: W1 … W2 … W3 …
+Partner 2:
+
+- W1. Instead of being told the right answer, a reinforcement learning agent receives a **scalar reward signal** from the environment after taking an action and learns through trial-and-error feedback.
+- W2. γ ≈ 0.84
+- W3. Take the **longer path through the middle**, because walking right next to the cliff carries a 10% risk of slipping off which lowers expected return compared to the safer detour
 
 ## Station A (Partner 1)
 
-Explore:
+### Explore:
+
 A1. Slide 5: press Keep learning (speed fast). At which episode did the robot first reach the trophy? After how many episodes did it reach the trophy in 10 of the last 10? How many steps does its final route take?
 
 - It first reached the trophy at episode 10
@@ -42,7 +47,7 @@ A3. Slide 8: find the γ where the agent switches from Feast later to Snack now.
 - y = 0.8: the G(snack) is 2.00 while G(feast) is 10 × 0.134 = 1.34, so right now, agent prefers Snack now (short-sighted)
 - y = 0.9: the G(snack) is 2.00 while G(feast) is 10 × 0.387 = 3.87, so right now, agent prefers Feast later (far-sighted)
 
-Verify:
+### Verify:
 
 1. Markov property examples (AI log row 1) ✅
    - Chess "holds": correct. Slide 7 says the future depends only on the current state and action. The board position alone decides every legal move, and how the pieces got there doesn't matter.
@@ -66,38 +71,66 @@ Verify:
 
 4. Trial and error (AI log row 3) ✅
    - Gemini: early episodes are mostly random dead ends with a few lucky trophies, the trophy rate rises toward 100%; steps per episode drop and settle near the shortest path.
-   - Matches slide 5 (my A1): episodes 1–9 failed, first trophy at episode 10, 10 of the last 10 by episode 26. Steps fell toward the 16-step shortest path (21 at episode 27, still improving). Early episodes ranged from about 8 to 93 steps, which fits Gemini's "erratic early runs."
+   - Matches slide 5 (my A1): episodes 1–9 failed, first trophy at episode 10, 10 of the last 10 by episode 26 and lastly, the final route took 21 steps at episode 27 (the shortest possible is 16, so it was still improving). Early episodes ranged from about 8 to 93 steps, which fits Gemini's "erratic early runs."
 
 5. Why the reward is Rₜ₊₁ (AI log row 4) ✅
    - Gemini: the agent sees Sₜ, picks Aₜ, and then the environment returns Rₜ₊₁ and Sₜ₊₁ together from the same transition.
    - Matches slide 6: "Reward (Rₜ₊₁) … received after the action Aₜ is taken." In my A2 demo, after A₀ = Right the environment returned R₁ = 0 and S₁ = enemy ahead in the same step.
    - Gemini's p(s′, r ∣ s, a) goes beyond slide 6, but it agrees with slide 13's transition model P(s′ ∣ s, a) and reward model R(s, a, s′).
 
-Summary (3 bullets):
+### Summary (3 bullets):
 
 - RL is learning by trial and error: an agent acts in an environment, gets a state and a reward back, and over many episodes learns which actions lead to good rewards. Nobody tells it the right answer (slides 3, 5).
 - The loop goes S₀, A₀, R₁, S₁, A₁, R₂, … The reward for action Aₜ is Rₜ₊₁ because it arrives after the action. The Markov property says the current state has all the info needed to decide what happens next (slides 6–7).
-- The agent maximizes the return Gₜ = Rₜ₊₁ + γRₜ₊₂ + γ²Rₜ₊₃ + ⋯. A high γ makesit far-sighted (waits for the feast) and a low γ makes it short-sighted (takes the snack). On slide 8 the switch is at γ ≈ 0.836 (slides 7–8).
+- The agent maximizes the return Gₜ = Rₜ₊₁ + γRₜ₊₂ + γ²Rₜ₊₃ + ⋯. A high γ makes it far-sighted (waits for the feast) and a low γ makes it short-sighted (takes the snack). On slide 8 the switch is at γ ≈ 0.836 (slides 7–8).
 
-- Quiz question for Partner 2 (answer at the bottom of this file):
+### Quiz question for Partner 2 (answer at the bottom of this file):
+
+On slide 8 at γ = 0.8, which option does the agent prefer, and what is G(feast)?
 
 ## Station B (Partner 2)
 
-(same headings as Station A)
+### Explore
+
+- **B1.** Deterministic (`π(s₅) = Right`, 100 samples): **Right = 100, Up = 0, Left = 0, Down = 0** (100% Right). Stochastic (`π(Right|s₅) = 0.70, π(Up|s₅) = 0.30`): **Run 1** (100 samples) → **Right = 65 (65%), Up = 35 (35%)**; **Run 2** (100 samples after Reset counts) → **Right = 71 (71%), Up = 29 (29%)** (Left = 0, Down = 0 in both runs).
+- **B2.** At `π(Right|s₅) = 0.50`, both the **Right** and **Up** arrows have equal thickness and opacity, each labeled `0.50`. At `π(Right|s₅) = 1.00`, the **Up** arrow disappears completely leaving only one thick, fully opaque **Right** arrow labeled `1.00` (identical to the deterministic policy).
+- **B3.** Cell right next to the trophy: **`−1`**. Cell where the agent starts (next to the robot): **`−7`**. A value of **`−8`** means it takes **8 steps** from that cell to reach the trophy along the optimal path (since each step costs `−1`).
+
+### Verify
+
+- **Prompt 1:** ✅ Verified against Slides 12–13. `Vπ(s) = Eπ[Gₜ | Sₜ = s]` scores a state under policy `π`, while `Qπ(s, a) = Eπ[Gₜ | Sₜ = s, Aₜ = a]` scores taking action `a` in state `s` first and then following `π`. With `Q`, the agent picks actions directly (`argmax_a Q(s, a)`) without knowing `P(s'|s, a)`, whereas with only `V(s')` it needs the transition model `P(s'|s, a)` and reward model `R(s, a)` to know which next states each action leads to.
+- **Prompt 2:** ✅ Verified against B1 counts (`65` and `71` Right out of 100) and Slide 11. The AI correctly stated **about 70** (expected value `100 × 0.7 = 70`), not _exact_ 70, because each sample is an independent random draw (Binomial(100, 0.7), SD ≈ 4.6), matching the variation seen across our two stochastic runs.
+- **Prompt 3 (own):** ✅ Verified against Slides 5 and 13. The Slide 5 robot is **model-free** (tabular Q-learning with ε-greedy exploration, learning directly from `(s, a, r, s')` trial-and-error tuples with no internal map). Per Slide 13, to become **model-based** it would need an internal **transition model** `P(s'|s, a)` and **reward model** `R(s, a)` (or `R(s, a, s')`) to predict outcomes and plan ahead.
+
+### Summary (3 bullets)
+
+- A **policy (`π`)** defines how an agent chooses actions: a deterministic policy always picks one action per state (`π(s) = a`), while a stochastic policy outputs a probability distribution (`π(a|s)`) that the agent samples from.
+- **Value functions** predict expected future return: `Vπ(s)` evaluates a state, whereas `Qπ(s, a)` evaluates a state–action pair, allowing the agent to choose actions directly (`argmax Q`) without knowing environment transitions.
+- **Model-based** agents use internal transition (`P(s'|s, a)`) and reward (`R(s, a)`) models to predict and plan, while **model-free** agents learn policies or value functions directly from `(s, a, r, s')` trial-and-error experience.
+
+### Quiz question for Partner 1 (answer at the bottom of this file)
+
+- On Slides 12–13, if an agent only knows the state values `V(s)` and not `Q(s, a)`, what two internal models does it need in order to choose the best action in an environment?
 
 ## Station C (Partner 1)
 
-Explore:
+### Explore:
+
 C1. Slide 16: put the agent on s₈ and try Right 100 times. How many went as intended? Then put it on s₃ and try Right 100 times. What is the average reward, and why is it negative?
 
-- When agent was on s₈, 93 went as intended. But when it was on s₃, 91 went as intended. The average reward was -0.91 and
-  C2. Slide 18: step to the end. Record the four action values for s₈ (Right, Up, Left, Down).
+- When agent was on s₈, 93 went as intended. But when it was on s₃, 91 went as intended. The average reward was -0.91 and It's negative because Right from s₃ walks into the edge of the grid: every intended move bumps the wall (−1, agent stays). Only the slips (to s₂ or s₆) give 0, so 91 × (−1) / 100 = −0.91.
+
+C2. Slide 18: step to the end. Record the four action values for s₈ (Right, Up, Left, Down).
+
 - Right: 9.00 = 0.9×(10 + 0.9×0) [s₉] + 0.05×(0 + 0.9×0) [s₅] + 0.05×(0 + 0.9×0) [s₇]
 - Up: 0.50 = 0.9×(0 + 0.9×0) [s₅] + 0.05×(0 + 0.9×0) [s₇] + 0.05×(10 + 0.9×0) [s₉]
 - Left: 0.50 = 0.9×(0 + 0.9×0) [s₇] + 0.05×(0 + 0.9×0) [s₅] + 0.05×(10 + 0.9×0) [s₉]
 - Down: −0.57 = 0.9×(−1 + 0.9×0) [wall] + 0.033×(0 + 0.9×0) [s₅] + 0.033×(0 + 0.9×0) [s₇] + 0.033×(10 + 0.9×0) [s₉]
 - Best action in s₈: Right (9.00)
-  C3. Slide 19: Run to convergence with γ = 0.9, slip 10%. Record V(s₁), V(s₅), V(s₈). Then tick s₆ is a cliff, run again, and record V(s₃) and the arrow in s₃.
+
+C3. Slide 19: Run to convergence with γ = 0.9, slip 10%. Record V(s₁), V(s₅), V(s₈). Then tick s₆ is a cliff, run again, and record V
+(s₃) and the arrow in s₃.
+
 - No cliff (converged after 15 sweeps, largest change 0.0001):
   V(s₁) = 6.96, V(s₅) = 8.68, V(s₈) = 9.78
   (arrow in s₃ without the cliff: Down)
@@ -107,7 +140,7 @@ C1. Slide 16: put the agent on s₈ and try Right 100 times. How many went as in
   Q(s₃) values: Right 2.694, Up 2.694, Left 4.666, Down −8.370
   Other changes: s₂ and s₅ now point Down instead of toward s₆, routes go down the left/middle columns and along s₇ → s₈ → s₉.
 
-Verify:
+### Verify:
 
 1. Q(s₈, a) with all V = 0 (AI log row 5) ❌ (3 of 4 wrong)
    | Action | Gemini | Demo (C2, slide 18) | Mark |
@@ -136,7 +169,7 @@ Verify:
      and nothing is collected after, so the calculation uses 0.0. Gemini's
      double-counting point (10 + 0.9×10 = 19) explains why using 10 would be wrong.
 
-Summary (3 bullets):
+### Summary (3 bullets):
 
 - Grid World is slippery, each move goes where you want 90% of the time, and the
   other 10% slips to a neighbouring square, so the agent can't just plan the
@@ -150,23 +183,85 @@ Summary (3 bullets):
   flipped s₃ from Down to Left, so the agent takes the longer, safer route
   through the middle (slides 19–20).
 
-- Quiz question for Partner 2 (answer at the bottom of this file):
+### Quiz question for Partner 2 (answer at the bottom of this file):
+
+On slide 18, what are the four action values for s₈, and which action is best?
 
 ## Station D (Partner 2)
 
-(same headings)
+### Explore
+
+- **D1.** Greedy policy (`argmax_a Q(s, a)`): **`s₁ → Left` (0.5), `s₂ → Right` (0.8), `s₃ → tie (either)` (0.0 vs 0.0), `s₄ → Left` (1.0)**. The tie is in state **`s₃`**.
+- **D2.** Grid side `100` (`100 × 100` = 10,000 states × 4 actions): **`40,000` Q-values** (`156.3 KB` as 32-bit floats). Screen pixels `84 × 84` (7,056 grayscale pixels, 256 levels): **`256^7056 ≈ 10^16,992` possible states** (more than the `~10^80` atoms in the observable universe).
+- **D3.** The **Value Network ("critic")** outputs a **single number** (`V(s) ≈ 7.3`), and the **Policy Network ("actor")** outputs a **probability for each action** (`π(a|s)`: Left 0.1, Right 0.7, Jump 0.2).
+- **D4.** Highlighting _Actor-Critic_ lights up **PPO**, **DDPG**, and **SAC**.
+
+### Verify
+
+- **Prompt 1:** ✅ Verified against Slides 26–27. (1) Value-based methods like DQN output a Q-value per action and pick `argmax_a Q(s, a)`, restricting them to **discrete action spaces** (Slide 26 _Key Disadvantage_). (2) **Experience replay** and **target networks** stabilize DNN Q-learning and enable off-policy sample reuse (Slide 27 _Core Contribution_). (3) **REINFORCE** updates from full episodic returns (`Gₜ`), causing **very high variance** and unstable training (Slides 26–27).
+- **Prompt 2:** ✅ Verified against Slide 23. `84 × 84 = 7,056` pixels, giving `256^7056` images; `log₁₀(256^7056) = 7,056 × log₁₀(256) ≈ 7,056 × 2.40824 ≈ 16,992.54`, so `≈ 3.48 × 10^16,992` (matching the Slide 23 interactive demo output `≈ 10^16,992`; the speaker notes approximate it as `10^16,991`).
+- **Prompt 3 (own):** ✅ Verified against Slides 26–27. **DDPG** or **SAC** (both Actor-Critic) match Slide 27's _Use Case_ column: **DDPG** explicitly lists _"Continuous Control Tasks like operating a robotic arm"_ and **SAC** is listed as _"State-of-the-art for continuous robotics and locomotion tasks"_.
+
+### Summary (3 bullets)
+
+- **Q-tables fail at scale** because high-dimensional inputs like an 84×84 pixel screen have `≈ 10^16,992` possible states, so Deep RL replaces tables with **Deep Neural Networks** that generalize across similar states.
+- A DRL agent can pair a **Policy Network ("actor")** that outputs action probabilities `π(a|s)` (updated via Policy Gradient) with a **Value Network ("critic")** that outputs a scalar value `V(s)` (updated via Temporal Difference) to guide the actor.
+- Deep RL algorithms group into **Value-Based** (DQN — discrete actions, off-policy), **Policy-Based** (REINFORCE — continuous actions, high variance), and **Actor-Critic** (PPO, DDPG, SAC — low variance and continuous control).
+
+### Quiz question for Partner 1 (answer at the bottom of this file)
+
+- On Slides 26–27, why is DQN restricted to discrete action spaces, and which Actor-Critic algorithm on Slide 27 explicitly lists operating a robotic arm in its Use Case column?
 
 ## Teach-backs
 
-For each station: the claim the listener checked, slide, ✅/❌, listener's initials; the quiz answer and whether it was right.
+Station A (Partner 1 taught, Partner 2 listened):
+
+- Claim checked: "At γ = 0.8, G(feast) = 10 × 0.8⁹ = 1.34 < 2.00, so the agent takes the snack; the switch is at γ ≈ 0.836", slide 8 (discount factor demo), ✅, initials: JG
+- Quiz: "On slide 8 at γ = 0.8, which option does the agent prefer, and what is G(feast)?" Partner 2 answered "Snack now, 1.34", right ✅
+
+Station B (Partner 2 taught, Partner 1 listened):
+
+- Claim checked: "In the maze picture the start cell has value −7, so the agent is 7 steps from the trophy", slide 12 (value function maze), ✅, initials: ZC
+- Quiz: "If an agent only knows V(s) and not Q(s, a), what two internal models does it need to choose the best action?" Partner 1 answered "A transition model P(s′|s, a) and a reward model R(s, a)", right ✅
+
+Station C (Partner 1 taught, Partner 2 listened):
+
+- Claim checked: "With s₆ as a cliff, the arrow in s₃ flips from Down to Left, and Q(s₃, Down) = −8.370", slide 19 (value iteration demo), ✅, initials: JG
+- Quiz: "On slide 18, what are the four action values for s₈, and which action is best?" Partner 2 answered "Right 9.00, Up 0.50, Left 0.50, Down −0.57; Right is best", right ✅
+
+Station D (Partner 2 taught, Partner 1 listened):
+
+- Claim checked: "In the actor-critic step-through, the critic outputs a single number and the actor outputs a probability for each action", slide 24 (DRL agent networks), ✅, initials: ZC
+- Quiz: "Why is DQN restricted to discrete action spaces, and which actor-critic algorithm on slide 27 lists operating a robotic arm?" Partner 1 answered "It outputs one Q-value per action and picks the max, so it needs a finite set of actions; DDPG", right ✅
 
 ## Catch the AI
 
-Prompt: · What the AI said: · Why it's wrong (slide and numbers):
+Prompt: Grid World: 3×3 grid, states s₁ to s₉ in rows (s₁ s₂ s₃ / s₄ s₅ s₆ / s₇ s₈ s₉). s₉ is the goal: entering it gives +10 and the episode ends. Moving off the grid gives −1 and the agent stays. Other moves give 0. Each action goes as intended with probability 0.9; the other 0.1 is shared equally among the other neighbouring squares. γ = 0.9, and all V values are currently 0. Compute Q(s₈, a) for a = Right, Up, Left and Down. Show every term. (Gemini Pro, AI log row 5)
 
-## Exit ticket (each partner alone, no AI)
+What the AI said: Gemini counted the wall below s₈ as a neighbouring square and split the 10% slip three ways (0.1/3 each), so a slip could bump the wall for −1. It gave Q(s₈, Right) = 8.9667, Q(s₈, Up) = 0.30, Q(s₈, Left) = 0.30 and Q(s₈, Down) = −0.5667.
 
-Partner 1: E1 … E2 … E3 … E4 …
-Partner 2: E1 … E2 … E3 … E4 …
+Why it's wrong (slide and numbers): Slide 18's demo splits the slip only among real neighbouring squares. From s₈ those are s₅, s₇ and s₉, so for Right the slip is 0.05 to s₅ and 0.05 to s₇:
+Q(s₈, Right) = 0.9 × (10 + 0.9 × 0) + 0.05 × (0 + 0.9 × 0) + 0.05 × (0 + 0.9 × 0) = 9.00.
+For Up: 0.9 × 0 + 0.05 × 0 [s₇] + 0.05 × 10 [s₉] = 0.50, and Left is the same.
+Slide 18 shows Right 9.00, Up 0.50, Left 0.50, Down −0.57, so Gemini's Right, Up and Left are wrong and only Down matches. Gemini made the same kind of mistake on the cliff question (AI log row 6). It said Left from s₃ slips into s₆ only 1/30 of the time, but s₃ is a corner, so the whole 10% goes to s₆: Q(s₃, Left) = 0.9 × 0.9 × 7.00 − 0.1 × 10 = 4.67, which matches slide 19's 4.666.
+
+## Exit ticket
+
+Partner 1:
+E1. State, action, reward and next state. The reward is the agent's only learning signal.
+E2. 10 × 0.9³ = 10 × 0.729 = 7.29. Since 7.29 < 8, the +10 three steps away is worth less than +8 now.
+E3. Next to the cliff, every move has a 10% chance of slipping into s₆ (−10, episode ends), so the expected value of the longer, safer route through the middle is higher (V(s₃) = 4.67 with the arrow pointing Left).
+E4. An 84×84 screen with 256 grey levels has about 10^16,992 possible states, far too many to store in a table or visit even once. A neural network (as in DQN) replaces it, approximating Q(s, a) and generalizing across similar screens.
+
+Partner 2:
+E1. The environment gives the agent a state, the agent takes an action, and the environment returns a reward and the next state. The reward is the only signal the agent learns from.
+E2. +10 three steps from now is worth 0.9³ × 10 = 7.29, which is less than +8 now, so the +8 is better.
+E3. Walking down past s₆ is shorter, but a 10% slip into the cliff costs −10 and ends the episode, so the agent goes Left around through the centre instead.
+E4. There are far too many possible screens (about 10^16,992) to give each one a row in a table. A neural network estimates Q(s, a) from the pixels instead and generalizes to screens it hasn't seen.
 
 ## Quiz answers
+
+- Station A: Snack now. G(feast) = 10 × 0.8⁹ = 10 × 0.134 = 1.34, which is less than G(snack) = 2.00.
+- Station B: A transition model P(s′ | s, a) and a reward model R(s, a) (or R(s, a, s′)). With only V, the agent has to predict where each action leads before it can compare values (slides 12–13).
+- Station C: Right 9.00, Up 0.50, Left 0.50, Down −0.57. Right is best.
+- Station D: DQN outputs one Q-value per action and picks the largest, so it needs a finite list of actions (slide 26, Key Disadvantage). DDPG lists "operating a robotic arm" (slide 27, Use Case).
