@@ -15,9 +15,9 @@ W1. In supervised learning someone gives you the right answer. What does a reinf
 
 Partner 2:
 
-- W1. Instead of being told the right answer, a reinforcement learning agent receives a **scalar reward signal** from the environment after taking an action and learns through trial-and-error feedback.
+- W1. Instead of being told the right answer, the agent gets a reward signal from the environment after taking an action and learns through trial and error.
 - W2. γ ≈ 0.84
-- W3. Take the **longer path through the middle**, because walking right next to the cliff carries a 10% risk of slipping off which lowers expected return compared to the safer detour
+- W3. Take the longer path through the middle, because walking right next to the cliff has a 10% chance of slipping off, which lowers the expected reward compared to taking the safer route.
 
 ## Station A (Partner 1)
 
@@ -92,25 +92,25 @@ On slide 8 at γ = 0.8, which option does the agent prefer, and what is G(feast)
 
 ### Explore
 
-- **B1.** Deterministic (`π(s₅) = Right`, 100 samples): **Right = 100, Up = 0, Left = 0, Down = 0** (100% Right). Stochastic (`π(Right|s₅) = 0.70, π(Up|s₅) = 0.30`): **Run 1** (100 samples) → **Right = 65 (65%), Up = 35 (35%)**; **Run 2** (100 samples after Reset counts) → **Right = 71 (71%), Up = 29 (29%)** (Left = 0, Down = 0 in both runs).
-- **B2.** At `π(Right|s₅) = 0.50`, both the **Right** and **Up** arrows have equal thickness and opacity, each labeled `0.50`. At `π(Right|s₅) = 1.00`, the **Up** arrow disappears completely leaving only one thick, fully opaque **Right** arrow labeled `1.00` (identical to the deterministic policy).
-- **B3.** Cell right next to the trophy: **`−1`**. Cell where the agent starts (next to the robot): **`−7`**. A value of **`−8`** means it takes **8 steps** from that cell to reach the trophy along the optimal path (since each step costs `−1`).
+- B1. Deterministic (π(s₅) = Right, 100 samples): Right = 100, Up = 0, Left = 0, Down = 0 (100% Right). Stochastic (π(Right|s₅) = 0.70, π(Up|s₅) = 0.30): Run 1 (100 samples) -> Right = 65 (65%), Up = 35 (35%); Run 2 (100 samples after clicking Reset counts) -> Right = 71 (71%), Up = 29 (29%) (Left = 0, Down = 0 in both runs).
+- B2. At π(Right|s₅) = 0.50, both the Right and Up arrows have the same thickness and opacity, each labeled 0.50. At π(Right|s₅) = 1.00, the Up arrow disappears completely, leaving only one thick Right arrow labeled 1.00 (same as the deterministic policy).
+- B3. Cell right next to the trophy: −1. Cell where the agent starts (next to the robot): −7. A value of −8 means the cell is 8 steps away from the trophy along the shortest path (since each step costs −1).
 
 ### Verify
 
-- **Prompt 1:** ✅ Verified against Slides 12–13. `Vπ(s) = Eπ[Gₜ | Sₜ = s]` scores a state under policy `π`, while `Qπ(s, a) = Eπ[Gₜ | Sₜ = s, Aₜ = a]` scores taking action `a` in state `s` first and then following `π`. With `Q`, the agent picks actions directly (`argmax_a Q(s, a)`) without knowing `P(s'|s, a)`, whereas with only `V(s')` it needs the transition model `P(s'|s, a)` and reward model `R(s, a)` to know which next states each action leads to.
-- **Prompt 2:** ✅ Verified against B1 counts (`65` and `71` Right out of 100) and Slide 11. The AI correctly stated **about 70** (expected value `100 × 0.7 = 70`), not _exact_ 70, because each sample is an independent random draw (Binomial(100, 0.7), SD ≈ 4.6), matching the variation seen across our two stochastic runs.
-- **Prompt 3 (own):** ✅ Verified against Slides 5 and 13. The Slide 5 robot is **model-free** (tabular Q-learning with ε-greedy exploration, learning directly from `(s, a, r, s')` trial-and-error tuples with no internal map). Per Slide 13, to become **model-based** it would need an internal **transition model** `P(s'|s, a)` and **reward model** `R(s, a)` (or `R(s, a, s')`) to predict outcomes and plan ahead.
+- Prompt 1: ✅ Verified against slides 12–13. Vπ(s) = Eπ[Gₜ | Sₜ = s] evaluates a state under policy π, while Qπ(s, a) = Eπ[Gₜ | Sₜ = s, Aₜ = a] evaluates taking action a in state s first and then following π. With Q, the agent can pick the best action directly (argmax Q(s, a)) without knowing the transition probabilities, whereas with only V(s') it needs the transition model P(s'|s, a) and reward model R(s, a) to know where each action leads.
+- Prompt 2: ✅ Verified against my B1 counts (65 and 71 Right out of 100) and slide 11. Gemini correctly said about 70 rather than exactly 70, since each sample is a random draw and the counts vary around the expected value of 70 across runs.
+- Prompt 3: ✅ Verified against slides 5 and 13. On slide 5, the robot starts knowing nothing about the maze and only learns by trying actions and getting feedback, which matches slide 13's definition of model-free RL (learning directly from (s, a, r, s') experience). Per slide 13, to become model-based it would need an internal transition model P(s'|s, a) and reward model R(s, a) (or R(s, a, s')).
 
 ### Summary (3 bullets)
 
-- A **policy (`π`)** defines how an agent chooses actions: a deterministic policy always picks one action per state (`π(s) = a`), while a stochastic policy outputs a probability distribution (`π(a|s)`) that the agent samples from.
-- **Value functions** predict expected future return: `Vπ(s)` evaluates a state, whereas `Qπ(s, a)` evaluates a state–action pair, allowing the agent to choose actions directly (`argmax Q`) without knowing environment transitions.
-- **Model-based** agents use internal transition (`P(s'|s, a)`) and reward (`R(s, a)`) models to predict and plan, while **model-free** agents learn policies or value functions directly from `(s, a, r, s')` trial-and-error experience.
+- A policy (π) decides how the agent acts: a deterministic policy always picks one fixed action for a state (π(s) = a), while a stochastic policy gives probabilities over actions (π(a|s)) that the agent samples from.
+- Value functions estimate expected future reward: Vπ(s) scores a state, while Qπ(s, a) scores a state and action together, letting the agent pick actions directly (argmax Q) without knowing environment transitions.
+- Model-based RL uses an internal transition model P(s'|s, a) and reward model R(s, a) to predict and plan, while model-free RL skips the model and learns directly from (s, a, r, s') trial-and-error experience.
 
 ### Quiz question for Partner 1 (answer at the bottom of this file)
 
-- On Slides 12–13, if an agent only knows the state values `V(s)` and not `Q(s, a)`, what two internal models does it need in order to choose the best action in an environment?
+- On slides 12–13, if an agent only knows the state values V(s) and not Q(s, a), what two internal models does it need in order to choose the best action in an environment?
 
 ## Station C (Partner 1)
 
@@ -191,26 +191,26 @@ On slide 18, what are the four action values for s₈, and which action is best?
 
 ### Explore
 
-- **D1.** Greedy policy (`argmax_a Q(s, a)`): **`s₁ → Left` (0.5), `s₂ → Right` (0.8), `s₃ → tie (either)` (0.0 vs 0.0), `s₄ → Left` (1.0)**. The tie is in state **`s₃`**.
-- **D2.** Grid side `100` (`100 × 100` = 10,000 states × 4 actions): **`40,000` Q-values** (`156.3 KB` as 32-bit floats). Screen pixels `84 × 84` (7,056 grayscale pixels, 256 levels): **`256^7056 ≈ 10^16,992` possible states** (more than the `~10^80` atoms in the observable universe).
-- **D3.** The **Value Network ("critic")** outputs a **single number** (`V(s) ≈ 7.3`), and the **Policy Network ("actor")** outputs a **probability for each action** (`π(a|s)`: Left 0.1, Right 0.7, Jump 0.2).
-- **D4.** Highlighting _Actor-Critic_ lights up **PPO**, **DDPG**, and **SAC**.
+- D1. Greedy policy (argmax Q(s, a)): s₁ -> Left (0.5), s₂ -> Right (0.8), s₃ -> tie/either (0.0 vs 0.0), s₄ -> Left (1.0). The tie is in state s₃.
+- D2. Grid side 100 (100 × 100 = 10,000 states × 4 actions): 40,000 Q-values (156.3 KB as 32-bit floats). Screen pixels 84 × 84 (7,056 grayscale pixels, 256 levels): 256^7056 ≈ 10^16,992 possible states (more than the ~10^80 atoms in the observable universe).
+- D3. The Value Network ("critic") outputs a single number (V(s) ≈ 7.3), and the Policy Network ("actor") outputs a probability for each action (π(a|s): Left 0.1, Right 0.7, Jump 0.2).
+- D4. Highlighting Actor-Critic lights up PPO, DDPG, and SAC.
 
 ### Verify
 
-- **Prompt 1:** ✅ Verified against Slides 26–27. (1) Value-based methods like DQN output a Q-value per action and pick `argmax_a Q(s, a)`, restricting them to **discrete action spaces** (Slide 26 _Key Disadvantage_). (2) **Experience replay** and **target networks** stabilize DNN Q-learning and enable off-policy sample reuse (Slide 27 _Core Contribution_). (3) **REINFORCE** updates from full episodic returns (`Gₜ`), causing **very high variance** and unstable training (Slides 26–27).
-- **Prompt 2:** ✅ Verified against Slide 23. `84 × 84 = 7,056` pixels, giving `256^7056` images; `log₁₀(256^7056) = 7,056 × log₁₀(256) ≈ 7,056 × 2.40824 ≈ 16,992.54`, so `≈ 3.48 × 10^16,992` (matching the Slide 23 interactive demo output `≈ 10^16,992`; the speaker notes approximate it as `10^16,991`).
-- **Prompt 3 (own):** ✅ Verified against Slides 26–27. **DDPG** or **SAC** (both Actor-Critic) match Slide 27's _Use Case_ column: **DDPG** explicitly lists _"Continuous Control Tasks like operating a robotic arm"_ and **SAC** is listed as _"State-of-the-art for continuous robotics and locomotion tasks"_.
+- Prompt 1: ✅ Verified against slides 26–27. (1) Value-based methods like DQN output a Q-value per action and take argmax Q(s, a), which restricts them to discrete action spaces (slide 26, Key Disadvantage). (2) Experience replay and target networks stabilize Q-learning with neural networks and allow off-policy reuse of past transitions (slide 27, Core Contribution). (3) REINFORCE updates using full episodic returns (Gₜ), which causes very high variance and unstable training (slides 26–27).
+- Prompt 2: ✅ Verified against slide 23. 84 × 84 = 7,056 pixels gives 256^7056 possible images; log₁₀(256^7056) = 7,056 × log₁₀(256) ≈ 7,056 × 2.40824 ≈ 16,992.54, giving ≈ 3.48 × 10^16,992, which matches the slide 23 demo (≈ 10^16,992).
+- Prompt 3 (own): ✅ Verified against slides 26–27. DDPG or SAC (both Actor-Critic) match slide 27's Use Case column: DDPG explicitly lists "Continuous Control Tasks like operating a robotic arm" and SAC is listed as "State-of-the-art for continuous robotics and locomotion tasks".
 
 ### Summary (3 bullets)
 
-- **Q-tables fail at scale** because high-dimensional inputs like an 84×84 pixel screen have `≈ 10^16,992` possible states, so Deep RL replaces tables with **Deep Neural Networks** that generalize across similar states.
-- A DRL agent can pair a **Policy Network ("actor")** that outputs action probabilities `π(a|s)` (updated via Policy Gradient) with a **Value Network ("critic")** that outputs a scalar value `V(s)` (updated via Temporal Difference) to guide the actor.
-- Deep RL algorithms group into **Value-Based** (DQN — discrete actions, off-policy), **Policy-Based** (REINFORCE — continuous actions, high variance), and **Actor-Critic** (PPO, DDPG, SAC — low variance and continuous control).
+- Q-tables break down on large inputs because an 84×84 grayscale screen has about 10^16,992 possible states, so Deep RL uses Deep Neural Networks instead to approximate values and generalize across similar states.
+- A Deep RL agent can combine a Policy Network ("actor") that outputs action probabilities π(a|s) (updated with Policy Gradient) and a Value Network ("critic") that outputs a single value estimate V(s) (updated with Temporal Difference) to guide the actor.
+- Deep RL algorithms fall into three families: Value-Based (DQN for discrete actions, off-policy), Policy-Based (REINFORCE for continuous actions, but high variance), and Actor-Critic (PPO, DDPG, SAC for lower variance and continuous control).
 
 ### Quiz question for Partner 1 (answer at the bottom of this file)
 
-- On Slides 26–27, why is DQN restricted to discrete action spaces, and which Actor-Critic algorithm on Slide 27 explicitly lists operating a robotic arm in its Use Case column?
+- On slides 26–27, why is DQN restricted to discrete action spaces, and which Actor-Critic algorithm on slide 27 explicitly lists operating a robotic arm in its Use Case column?
 
 ## Teach-backs
 
