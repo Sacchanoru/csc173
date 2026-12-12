@@ -7,20 +7,20 @@
 
 ## 📊 Current Status
 
-| Milestone                                 | Status                | Notes                                                        |
-| ----------------------------------------- | --------------------- | ------------------------------------------------------------ |
-| Environment setup                         | ✅ Completed          | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)           |
-| Dataset preparation                       | ✅ Completed          | 10,000 images downloaded and preprocessed (10 games × 1,000) |
-| Near-duplicate detection                  | ✅ Completed          | Perceptual hashing + grouping of near-identical frames       |
-| Leakage-safe split                        | ✅ Completed          | Near-duplicate groups kept within a single split             |
-| Baseline training (ResNet-18)             | ✅ Completed          | 5 epochs; 99.4% test accuracy on the leakage-safe split      |
-| Leakage experiment (naive vs. safe split) | ✅ Completed          | Naive 99.95% vs. safe 99.40%                                 |
-| HUD detection                             | ✅ Completed          | Automatic, per game, from consistent edges across frames     |
-| Grad-CAM                                  | ✅ Completed          | HUD gets above-average attention in 8 of 10 games            |
-| HUD-masking tests                         | ✅ Completed          | HUD hidden: −3.95 points; random patch: −0.35 points         |
-| Training without HUDs (union-masked)      | ✅ Completed          | 99.15% with half the screen hidden (baseline: 67.7%)         |
-| EfficientNet-B0 comparison                | ⏳ Not run (optional) |                                                              |
-| Final summary, README and demo video      | ⏳ Next               |                                                              |
+| Milestone                                 | Status       | Notes                                                           |
+| ----------------------------------------- | ------------ | --------------------------------------------------------------- |
+| Environment setup                         | ✅ Completed | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)              |
+| Dataset preparation                       | ✅ Completed | 10,000 images downloaded and preprocessed (10 games × 1,000)    |
+| Near-duplicate detection                  | ✅ Completed | Perceptual hashing + grouping of near-identical frames          |
+| Leakage-safe split                        | ✅ Completed | Near-duplicate groups kept within a single split                |
+| Baseline training (ResNet-18)             | ✅ Completed | 5 epochs; 99.4% test accuracy on the leakage-safe split         |
+| Leakage experiment (naive vs. safe split) | ✅ Completed | Naive 99.95% vs. safe 99.40%                                    |
+| HUD detection                             | ✅ Completed | Automatic, per game, from consistent edges across frames        |
+| Grad-CAM                                  | ✅ Completed | HUD gets above-average attention in 8 of 10 games               |
+| HUD-masking tests                         | ✅ Completed | HUD hidden: −3.95 points; random patch: −0.35 points            |
+| Training without HUDs (union-masked)      | ✅ Completed | 99.15% with half the screen hidden (baseline: 67.7%)            |
+| EfficientNet-B0 comparison                | ✅ Completed | 99.65% accuracy; also relies on the Apex HUD (+15.0 HUD effect) |
+| Final summary, README and demo video      | ⏳ Next      |                                                                 |
 
 ## 1. Dataset Progress
 
@@ -283,6 +283,42 @@ To test whether the games can be recognized without their HUDs at all, a second 
 - Fortnite and Free Fire show the same pattern most strongly: under 10% for the baseline, 96–99% for the masked model.
 - Training was stable: validation accuracy reached 99.4% (epoch 4) with no sign of overfitting.
 
+### EfficientNet-B0 comparison
+
+To check whether these findings are a property of the data or a quirk of ResNet-18, a different architecture (EfficientNet-B0, ImageNet-pretrained) was trained on the same leakage-safe split with the same settings and given the same masking tests. Its best checkpoint was epoch 5 (validation accuracy 100%).
+
+![Loss Curve EfficientNet](images/loss_curve_effnet.png)
+
+| Test                             | ResNet-18 | EfficientNet-B0 |
+| -------------------------------- | --------- | --------------- |
+| A: normal                        | 99.40%    | **99.65%**      |
+| B: HUD masked                    | 95.45%    | 97.40%          |
+| C: random control                | 99.05%    | 99.60%          |
+| D: union mask                    | 67.70%    | 78.25%          |
+| Drop from hiding the HUD (A − B) | −3.95     | −2.25           |
+| Drop from a random patch (A − C) | −0.35     | −0.05           |
+
+**HUD effect per game** (drop with the HUD hidden minus drop with an equal-sized random patch hidden):
+
+| Game           | ResNet-18 | EfficientNet-B0 |
+| -------------- | --------- | --------------- |
+| Apex Legends   | **+30.5** | **+15.0**       |
+| Minecraft      | +3.5      | +5.0            |
+| Free Fire      | +1.5      | +1.5            |
+| Genshin Impact | +1.0      | 0.0             |
+| Fortnite       | +0.5      | +0.5            |
+| God of War     | 0.0       | 0.0             |
+| Roblox         | 0.0       | 0.0             |
+| Terraria       | 0.0       | 0.0             |
+| Among Us       | −0.5      | 0.0             |
+| Forza Horizon  | −0.5      | 0.0             |
+
+**Observations:**
+
+- **The same games depend on their HUD in both architectures:** Apex Legends clearly, Minecraft slightly, and essentially none of the others. The Apex HUD shortcut comes from the data (a distinctive, easy cue), not from a quirk of ResNet-18.
+- **EfficientNet-B0 relies on it less:** hiding the Apex HUD costs 15.0 points instead of 34.0 (Apex accuracy 99.5% → 84.5%), and accuracy with half the screen hidden (test D) is higher (78.25% vs. 67.70%).
+- **EfficientNet-B0 is slightly more accurate overall** (99.65% vs. 99.40%) and gets Apex Legends right 99.5% of the time (ResNet-18: 96.5%), so at least 6 of the 7 Apex loading-screen frames that ResNet-18 confused with Genshin Impact are classified correctly.
+
 ## 3. Challenges Encountered & Solutions
 
 | Issue                                                                                                                                  | Status              | Resolution                                                                                                                                            |
@@ -309,6 +345,6 @@ To test whether the games can be recognized without their HUDs at all, a second 
 - [x] Grad-CAM heatmaps and HUD attention share per game
 - [x] HUD-masking tests: normal vs. HUD masked vs. random-mask control
 - [x] Optional: model trained with HUDs masked
-- [ ] Optional: EfficientNet-B0 comparison
+- [x] Optional: EfficientNet-B0 comparison
 - [ ] Record 5-min demo video
 - [ ] Write complete README.md with results

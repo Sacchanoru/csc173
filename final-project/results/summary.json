@@ -343,5 +343,71 @@
       "Roblox": 1.0,
       "Terraria": 0.98
     }
+  },
+  "effnet_masking_tests": {
+    "A_normal": {
+      "accuracy": 0.9965,
+      "macro_f1": 0.996498684318729,
+      "per_game_accuracy": {
+        "Among Us": 1.0,
+        "Apex Legends": 0.995,
+        "Fortnite": 1.0,
+        "Forza Horizon": 1.0,
+        "Free Fire": 0.985,
+        "Genshin Impact": 1.0,
+        "God of War": 1.0,
+        "Minecraft": 0.995,
+        "Roblox": 1.0,
+        "Terraria": 0.99
+      }
+    },
+    "B_hud_masked": {
+      "accuracy": 0.974,
+      "macro_f1": 0.9735420315456043,
+      "per_game_accuracy": {
+        "Among Us": 1.0,
+        "Apex Legends": 0.845,
+        "Fortnite": 0.995,
+        "Forza Horizon": 1.0,
+        "Free Fire": 0.965,
+        "Genshin Impact": 1.0,
+        "God of War": 1.0,
+        "Minecraft": 0.945,
+        "Roblox": 1.0,
+        "Terraria": 0.99
+      }
+    },
+    "C_random_control": {
+      "accuracy": 0.996,
+      "macro_f1": 0.9959948870419248,
+      "per_game_accuracy": {
+        "Among Us": 1.0,
+        "Apex Legends": 0.995,
+        "Fortnite": 1.0,
+        "Forza Horizon": 1.0,
+        "Free Fire": 0.98,
+        "Genshin Impact": 1.0,
+        "God of War": 1.0,
+        "Minecraft": 0.995,
+        "Roblox": 1.0,
+        "Terraria": 0.99
+      }
+    },
+    "D_union_mask": {
+      "accuracy": 0.7825,
+      "macro_f1": 0.7724206409529667,
+      "per_game_accuracy": {
+        "Among Us": 1.0,
+        "Apex Legends": 0.285,
+        "Fortnite": 0.63,
+        "Forza Horizon": 0.995,
+        "Free Fire": 0.295,
+        "Genshin Impact": 0.95,
+        "God of War": 1.0,
+        "Minecraft": 0.75,
+        "Roblox": 0.945,
+        "Terraria": 0.975
+      }
+    }
   }
 }
