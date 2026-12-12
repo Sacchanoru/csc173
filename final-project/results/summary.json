@@ -76,7 +76,7 @@
     }
   },
   "hud_area": {
-    "Among Us": 0.009027777777777777,
+    "Among Us": 0.27291666666666664,
     "Apex Legends": 0.1309722222222222,
     "Fortnite": 0.080625,
     "Forza Horizon": 0.07291666666666667,
@@ -87,13 +87,13 @@
     "Roblox": 0.11284722222222222,
     "Terraria": 0.06965277777777777
   },
-  "union_mask_area": 0.3888888888888889,
+  "union_mask_area": 0.5070833333333333,
   "gradcam_hud_attention": [
     {
       "game": "Among Us",
-      "hud_area": 0.009027777777777777,
-      "cam_share_on_hud": 0.02224682830274105,
-      "ratio": 2.4642640581497783
+      "hud_area": 0.27291666666666664,
+      "cam_share_on_hud": 0.27999988198280334,
+      "ratio": 1.0259537660438596
     },
     {
       "game": "Apex Legends",
@@ -148,6 +148,184 @@
       "hud_area": 0.06965277777777777,
       "cam_share_on_hud": 0.08096080273389816,
       "ratio": 1.1623485138266536
+    }
+  ],
+  "masking_tests": {
+    "A_normal": {
+      "accuracy": 0.994,
+      "macro_f1": 0.9940089443325437,
+      "per_game_accuracy": {
+        "Among Us": 1.0,
+        "Apex Legends": 0.965,
+        "Fortnite": 1.0,
+        "Forza Horizon": 0.995,
+        "Free Fire": 0.99,
+        "Genshin Impact": 1.0,
+        "God of War": 1.0,
+        "Minecraft": 1.0,
+        "Roblox": 1.0,
+        "Terraria": 0.99
+      }
+    },
+    "B_hud_masked": {
+      "accuracy": 0.9545,
+      "macro_f1": 0.9521263781083411,
+      "per_game_accuracy": {
+        "Among Us": 1.0,
+        "Apex Legends": 0.625,
+        "Fortnite": 0.995,
+        "Forza Horizon": 1.0,
+        "Free Fire": 0.97,
+        "Genshin Impact": 0.99,
+        "God of War": 1.0,
+        "Minecraft": 0.965,
+        "Roblox": 1.0,
+        "Terraria": 1.0
+      }
+    },
+    "C_random_control": {
+      "accuracy": 0.9905,
+      "macro_f1": 0.9904925645323519,
+      "per_game_accuracy": {
+        "Among Us": 0.995,
+        "Apex Legends": 0.93,
+        "Fortnite": 1.0,
+        "Forza Horizon": 0.995,
+        "Free Fire": 0.985,
+        "Genshin Impact": 1.0,
+        "God of War": 1.0,
+        "Minecraft": 1.0,
+        "Roblox": 1.0,
+        "Terraria": 1.0
+      }
+    },
+    "D_union_mask": {
+      "accuracy": 0.677,
+      "macro_f1": 0.6232443820519544,
+      "per_game_accuracy": {
+        "Among Us": 0.995,
+        "Apex Legends": 0.425,
+        "Fortnite": 0.08,
+        "Forza Horizon": 0.91,
+        "Free Fire": 0.04,
+        "Genshin Impact": 0.89,
+        "God of War": 0.985,
+        "Minecraft": 0.645,
+        "Roblox": 0.8,
+        "Terraria": 1.0
+      }
+    }
+  },
+  "masking_table": [
+    {
+      "game": "Among Us",
+      "A_normal": 1.0,
+      "B_hud_masked": 1.0,
+      "C_random_control": 0.995,
+      "D_union_mask": 0.995,
+      "drop_B": 0.0,
+      "drop_C": 0.0050000000000000044,
+      "HUD_effect (drop_B - drop_C)": -0.0050000000000000044,
+      "hud_area": 0.27291666666666664
+    },
+    {
+      "game": "Apex Legends",
+      "A_normal": 0.965,
+      "B_hud_masked": 0.625,
+      "C_random_control": 0.93,
+      "D_union_mask": 0.425,
+      "drop_B": 0.33999999999999997,
+      "drop_C": 0.03499999999999992,
+      "HUD_effect (drop_B - drop_C)": 0.30500000000000005,
+      "hud_area": 0.1309722222222222
+    },
+    {
+      "game": "Fortnite",
+      "A_normal": 1.0,
+      "B_hud_masked": 0.995,
+      "C_random_control": 1.0,
+      "D_union_mask": 0.08,
+      "drop_B": 0.0050000000000000044,
+      "drop_C": 0.0,
+      "HUD_effect (drop_B - drop_C)": 0.0050000000000000044,
+      "hud_area": 0.080625
+    },
+    {
+      "game": "Forza Horizon",
+      "A_normal": 0.995,
+      "B_hud_masked": 1.0,
+      "C_random_control": 0.995,
+      "D_union_mask": 0.91,
+      "drop_B": -0.0050000000000000044,
+      "drop_C": 0.0,
+      "HUD_effect (drop_B - drop_C)": -0.0050000000000000044,
+      "hud_area": 0.07291666666666667
+    },
+    {
+      "game": "Free Fire",
+      "A_normal": 0.99,
+      "B_hud_masked": 0.97,
+      "C_random_control": 0.985,
+      "D_union_mask": 0.04,
+      "drop_B": 0.020000000000000018,
+      "drop_C": 0.0050000000000000044,
+      "HUD_effect (drop_B - drop_C)": 0.015000000000000013,
+      "hud_area": 0.10138888888888889
+    },
+    {
+      "game": "Genshin Impact",
+      "A_normal": 1.0,
+      "B_hud_masked": 0.99,
+      "C_random_control": 1.0,
+      "D_union_mask": 0.89,
+      "drop_B": 0.010000000000000009,
+      "drop_C": 0.0,
+      "HUD_effect (drop_B - drop_C)": 0.010000000000000009,
+      "hud_area": 0.03729166666666667
+    },
+    {
+      "game": "God of War",
+      "A_normal": 1.0,
+      "B_hud_masked": 1.0,
+      "C_random_control": 1.0,
+      "D_union_mask": 0.985,
+      "drop_B": 0.0,
+      "drop_C": 0.0,
+      "HUD_effect (drop_B - drop_C)": 0.0,
+      "hud_area": 0.005347222222222222
+    },
+    {
+      "game": "Minecraft",
+      "A_normal": 1.0,
+      "B_hud_masked": 0.965,
+      "C_random_control": 1.0,
+      "D_union_mask": 0.645,
+      "drop_B": 0.03500000000000003,
+      "drop_C": 0.0,
+      "HUD_effect (drop_B - drop_C)": 0.03500000000000003,
+      "hud_area": 0.08611111111111111
+    },
+    {
+      "game": "Roblox",
+      "A_normal": 1.0,
+      "B_hud_masked": 1.0,
+      "C_random_control": 1.0,
+      "D_union_mask": 0.8,
+      "drop_B": 0.0,
+      "drop_C": 0.0,
+      "HUD_effect (drop_B - drop_C)": 0.0,
+      "hud_area": 0.11284722222222222
+    },
+    {
+      "game": "Terraria",
+      "A_normal": 0.99,
+      "B_hud_masked": 1.0,
+      "C_random_control": 1.0,
+      "D_union_mask": 1.0,
+      "drop_B": -0.010000000000000009,
+      "drop_C": -0.010000000000000009,
+      "HUD_effect (drop_B - drop_C)": 0.0,
+      "hud_area": 0.06965277777777777
     }
   ]
 }
