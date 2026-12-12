@@ -13,8 +13,8 @@
 | Dataset preparation                                   | ✅ Completed   | 10,000 images downloaded and preprocessed (10 games × 1,000) |
 | Near-duplicate detection                              | ✅ Completed   | Perceptual hashing + grouping of near-identical frames       |
 | Leakage-safe split                                    | ✅ Completed   | Near-duplicate groups kept within a single split             |
-| Baseline training (ResNet-18)                         | ⏳ Next        |                                                              |
-| Leakage experiment (naive vs. safe split)             | ⏳ Not started |                                                              |
+| Baseline training (ResNet-18)                         | ✅ Completed   | 5 epochs; 99.4% test accuracy on the leakage-safe split      |
+| Leakage experiment (naive vs. safe split)             | ⏳ Next        |                                                              |
 | Explainability (HUD detection, Grad-CAM, HUD masking) | ⏳ Not started |                                                              |
 
 ## 1. Dataset Progress
@@ -64,26 +64,64 @@ The naive split, which is how existing public models on this dataset were evalua
 
 ## 2. Training Progress
 
-Training has not started yet; it is the next step.
+The ResNet-18 baseline was trained on the leakage-safe split for 5 epochs. The checkpoint with the best validation accuracy (epoch 2) was kept and evaluated on the test set.
 
-**Planned setup:**
-| Parameter | Value |
-|-----------|-------|
-| Model | ResNet-18, ImageNet-pretrained, new 10-class head |
-| Input size | 224 × 384 |
-| Batch size | 32 |
-| Epochs | 5 |
-| Optimizer | AdamW (lr 3e-4, weight decay 1e-4) |
-| LR schedule | Cosine annealing |
-| Precision | Mixed precision (AMP) |
+**Training setup:**
 
-**Metrics to report:** accuracy, macro F1, per-game precision/recall/F1, and a confusion matrix. (mAP is not used because this is classification, not object detection.)
+| Parameter   | Value                                             |
+| ----------- | ------------------------------------------------- |
+| Model       | ResNet-18, ImageNet-pretrained, new 10-class head |
+| Input size  | 224 × 384                                         |
+| Batch size  | 32                                                |
+| Epochs      | 5 (best checkpoint: epoch 2)                      |
+| Optimizer   | AdamW (lr 3e-4, weight decay 1e-4)                |
+| LR schedule | Cosine annealing                                  |
+| Precision   | Mixed precision (AMP)                             |
 
-| Metric   | Train | Val |
-| -------- | ----- | --- |
-| Loss     | —     | —   |
-| Accuracy | —     | —   |
-| Macro F1 | —     | —   |
+**Training curves:**
+![Loss Curve](images/loss_curve.png)
+
+**Per-epoch results:**
+
+| Epoch | Train loss | Train acc | Val loss  | Val acc   |
+| ----- | ---------- | --------- | --------- | --------- |
+| 1     | 0.108      | 97.3%     | 0.035     | 98.3%     |
+| 2     | 0.013      | 99.7%     | **0.007** | **99.8%** |
+| 3     | 0.003      | 100.0%    | 0.018     | 99.2%     |
+| 4     | 0.002      | 100.0%    | 0.011     | 99.3%     |
+| 5     | 0.001      | 100.0%    | 0.013     | 99.3%     |
+
+**Test results (leakage-safe split, 2,000 images, epoch 2 checkpoint):**
+
+| Metric   | Value       |
+| -------- | ----------- |
+| Accuracy | 99.4%       |
+| Macro F1 | 0.994       |
+| Errors   | 12 of 2,000 |
+
+(mAP is not used because this is classification, not object detection.)
+
+| Game           | Precision | Recall | F1    |
+| -------------- | --------- | ------ | ----- |
+| Among Us       | 1.000     | 1.000  | 1.000 |
+| Apex Legends   | 0.985     | 0.965  | 0.975 |
+| Fortnite       | 1.000     | 1.000  | 1.000 |
+| Forza Horizon  | 1.000     | 0.995  | 0.997 |
+| Free Fire      | 1.000     | 0.990  | 0.995 |
+| Genshin Impact | 0.962     | 1.000  | 0.980 |
+| God of War     | 1.000     | 1.000  | 1.000 |
+| Minecraft      | 1.000     | 1.000  | 1.000 |
+| Roblox         | 1.000     | 1.000  | 1.000 |
+| Terraria       | 0.995     | 0.990  | 0.992 |
+
+**Confusion matrix:**
+![Confusion Matrix](images/confusion_matrix.png)
+
+**Observations:**
+
+- **No harmful overfitting:** training accuracy reaches 100%, but validation (99.3%) and test (99.4%) accuracy stay within 1% of it. Validation loss is lowest at epoch 2 and rises slightly afterwards, a sign of mild memorization, which is why the epoch 2 checkpoint was kept.
+- **The most common mistake is Apex Legends → Genshin Impact** (7 of the 12 errors). The remaining errors are scattered: Terraria → Apex Legends (2), Forza Horizon → Terraria (1), Free Fire → Apex Legends (1), Free Fire → Genshin Impact (1).
+- **Accuracy stays very high even after removing near-duplicate leakage** (99.4% vs. the 99.93% reported by a public model using a random split). Either the 10 games are visually easy to separate, or the model relies on shortcuts that survive the leakage fix, such as HUD elements or channel overlays. The explainability experiments (HUD detection, Grad-CAM, HUD masking) are designed to tell these apart.
 
 ## 3. Challenges Encountered & Solutions
 
@@ -94,12 +132,13 @@ Training has not started yet; it is the next step.
 | Standard square resizing and augmentation would distort or move HUD elements                                 | ✅ Fixed            | 16:9 input size (224×384); no flips, rotations or crops                                                                                         |
 | A plain `pip install torch` can install a CPU-only build                                                     | ✅ Handled          | Installed the CUDA build of PyTorch; verified the RTX 4050 is detected                                                                          |
 | DataLoader worker processes can hang in Jupyter on Windows                                                   | ✅ Prevented        | `num_workers = 0` on Windows                                                                                                                    |
+| Training accuracy reached 100% (possible overfitting)                                                        | ✅ Checked          | Validation and test accuracy stay within 1% (99.3–99.4%); the best checkpoint by validation accuracy (epoch 2) is used                          |
 | Among Us formed one large duplicate group (202 images), slightly above the expected size                     | ✅ Checked          | Inspected example pairs: they are identical static screens (victory screens, menus), so the grouping is correct and the threshold was kept at 6 |
 | pHash only links frames that look alike; different-looking frames from the same video can still cross splits | ⏳ Known limitation | Will be noted in the final report                                                                                                               |
 
 ## 4. Next Steps (Before Final Submission)
 
-- [ ] Train the ResNet-18 baseline on the leakage-safe split and evaluate it
+- [x] Train the ResNet-18 baseline on the leakage-safe split and evaluate it
 - [ ] Leakage experiment: train the same model on the naive split and compare accuracies
 - [ ] Detect each game's HUD automatically (static-pixel analysis)
 - [ ] Grad-CAM heatmaps and HUD attention share per game
