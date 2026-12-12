@@ -7,16 +7,17 @@
 
 ## 📊 Current Status
 
-| Milestone                                 | Status       | Notes                                                        |
-| ----------------------------------------- | ------------ | ------------------------------------------------------------ |
-| Environment setup                         | ✅ Completed | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)           |
-| Dataset preparation                       | ✅ Completed | 10,000 images downloaded and preprocessed (10 games × 1,000) |
-| Near-duplicate detection                  | ✅ Completed | Perceptual hashing + grouping of near-identical frames       |
-| Leakage-safe split                        | ✅ Completed | Near-duplicate groups kept within a single split             |
-| Baseline training (ResNet-18)             | ✅ Completed | 5 epochs; 99.4% test accuracy on the leakage-safe split      |
-| Leakage experiment (naive vs. safe split) | ✅ Completed | Naive 99.95% vs. safe 99.40%                                 |
-| HUD detection                             | ✅ Completed | Automatic, per game, from consistent edges across frames     |
-| Grad-CAM and HUD-masking tests            | ⏳ Next      |                                                              |
+| Milestone                                 | Status       | Notes                                                                 |
+| ----------------------------------------- | ------------ | --------------------------------------------------------------------- |
+| Environment setup                         | ✅ Completed | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)                    |
+| Dataset preparation                       | ✅ Completed | 10,000 images downloaded and preprocessed (10 games × 1,000)          |
+| Near-duplicate detection                  | ✅ Completed | Perceptual hashing + grouping of near-identical frames                |
+| Leakage-safe split                        | ✅ Completed | Near-duplicate groups kept within a single split                      |
+| Baseline training (ResNet-18)             | ✅ Completed | 5 epochs; 99.4% test accuracy on the leakage-safe split               |
+| Leakage experiment (naive vs. safe split) | ✅ Completed | Naive 99.95% vs. safe 99.40%                                          |
+| HUD detection                             | ✅ Completed | Automatic, per game, from consistent edges across frames              |
+| Grad-CAM                                  | ✅ Completed | Model attends to the HUD more than its size explains in 8 of 10 games |
+| HUD-masking tests                         | ⏳ Next      |                                                                       |
 
 ## 1. Dataset Progress
 
@@ -72,16 +73,51 @@ Each game's HUD was located automatically from 300 training frames per game. Edg
 | Among Us               | 0.9%                          | Settings buttons (its chat panel is a menu, not a permanent HUD) |
 | Apex Legends           | 13.1%                         | Minimap, health and abilities, ammo, squad info                  |
 | Fortnite               | 8.1%                          | Right-side HUD, bottom bar, part of a recurring title screen     |
-| Forza Horizon          | [ ]%                          | Top bar, bottom gauges                                           |
+| Forza Horizon          | 7.3%                          | Top bar, bottom gauges                                           |
 | Free Fire              | 10.1%                         | Minimap, side buttons, left bar                                  |
 | Genshin Impact         | 3.7%                          | Minimap, top-right icons, party list                             |
 | God of War             | 0.5%                          | A few health icons (minimal HUD by design)                       |
 | Minecraft              | 8.6%                          | Hotbar, coordinates text, crosshair                              |
 | Roblox                 | 11.3%                         | Top bar, side buttons, bottom hotbar                             |
-| Terraria               | [ ]%                          | Inventory grid, hearts, right-side column                        |
-| **Union of all games** | **[ ]%**                      |                                                                  |
+| Terraria               | 7.0%                          | Inventory grid, hearts, right-side column                        |
+| **Union of all games** | **38.9%**                     |                                                                  |
 
 ![HUD Masks](images/hud_masks.png)
+
+### Grad-CAM
+
+Grad-CAM heatmaps were computed for all 2,000 test images (from the leakage-safe baseline), using the gradients flowing into ResNet-18's last convolutional block. The **HUD attention share** is the fraction of each heatmap that falls on the detected HUD, compared with how much of the screen the HUD covers. A ratio above 1 means the model looks at the HUD more than its size alone would explain.
+
+![Average Grad-CAM](images/gradcam_average.png)
+
+| Game           | HUD area | Grad-CAM on HUD | Ratio |
+| -------------- | -------- | --------------- | ----- |
+| Among Us       | 0.9%     | 2.2%            | 2.46  |
+| Fortnite       | 8.1%     | 15.2%           | 1.88  |
+| Genshin Impact | 3.7%     | 6.3%            | 1.70  |
+| Apex Legends   | 13.1%    | 20.8%           | 1.58  |
+| Minecraft      | 8.6%     | 13.2%           | 1.54  |
+| Free Fire      | 10.1%    | 14.3%           | 1.41  |
+| Roblox         | 11.3%    | 13.6%           | 1.21  |
+| Terraria       | 7.0%     | 8.1%            | 1.16  |
+| Forza Horizon  | 7.3%     | 6.6%            | 0.90  |
+| God of War     | 0.5%     | 0.4%            | 0.77  |
+
+![Grad-CAM HUD Share](images/gradcam_hud_share.png)
+
+**Observations:**
+
+- **In 8 of 10 games the model attends to the HUD more than its size explains** (ratio above 1). The average heatmaps concentrate on HUD areas such as Apex Legends' health and abilities panel, Fortnite's bottom bar, Genshin Impact's skill buttons and Free Fire's corners.
+- **Most attention is still outside the HUD:** even the highest share (Apex Legends) is about 21% of the heatmap. The HUD attracts extra attention, but the model does not rely on it alone.
+- **Two games are recognized by their content:** the model looks at Kratos and the scene in God of War (which has almost no HUD) and at the player's car in Forza Horizon (ratio below 1 after excluding the car from the HUD mask).
+- _Limitation:_ ResNet-18's last block is only 7×12 at this input size, so heatmaps are coarse. The HUD-masking tests measure the dependence directly.
+
+**What the model looked at when it was wrong:**
+
+![Grad-CAM Mistakes](images/gradcam_mistakes.png)
+
+- **All 7 Apex Legends → Genshin Impact errors are the same loading screen** (the illustrated "Olympus" map screen), whose painted art style resembles Genshin Impact. These frames are near-duplicates of each other, so the leakage-safe split kept them together in the test set: the model never saw an Apex loading screen during training. In the naive split, some of these frames would be in training, which likely explains much of the 1 vs. 12 error gap in the leakage experiment.
+- The Forza Horizon → Terraria error is also a non-gameplay frame (a dark menu screen with text).
 
 **Observations:**
 
@@ -152,18 +188,21 @@ The ResNet-18 baseline was trained on the leakage-safe split for 5 epochs. The c
 
 ## 3. Challenges Encountered & Solutions
 
-| Issue                                                                                                                 | Status              | Resolution                                                                                                                                      |
-| --------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Near-duplicate frames leak between train and test, inflating accuracy                                                 | ✅ Fixed            | Perceptual-hash grouping with a group-level split, verified by counting leftover twins                                                          |
-| Images are RGBA, but pretrained models expect RGB                                                                     | ✅ Fixed            | Convert every image to RGB when loading                                                                                                         |
-| Standard square resizing and augmentation would distort or move HUD elements                                          | ✅ Fixed            | 16:9 input size (224×384); no flips, rotations or crops                                                                                         |
-| A plain `pip install torch` can install a CPU-only build                                                              | ✅ Handled          | Installed the CUDA build of PyTorch; verified the RTX 4050 is detected                                                                          |
-| DataLoader worker processes can hang in Jupyter on Windows                                                            | ✅ Prevented        | `num_workers = 0` on Windows                                                                                                                    |
-| Training accuracy reached 100% (possible overfitting)                                                                 | ✅ Checked          | Validation and test accuracy stay within 1% (99.3–99.4%); the best checkpoint by validation accuracy (epoch 2) is used                          |
-| Among Us formed one large duplicate group (202 images), slightly above the expected size                              | ✅ Checked          | Inspected example pairs: they are identical static screens (victory screens, menus), so the grouping is correct and the threshold was kept at 6 |
-| pHash only links frames that look alike; different-looking frames from the same video can still cross splits          | ⏳ Known limitation | Will be noted in the final report                                                                                                               |
-| A fixed pixel-change threshold found no HUD in any game (frames come from many videos; HUDs contain changing numbers) | ✅ Fixed            | Switched to averaging signed edges across frames, with a threshold relative to each game's background                                           |
-| The HUD detector also flagged fixed-position game content (Forza's chase-camera car, Terraria's centered player)      | ✅ Fixed            | Excluded those regions with `HUD_EXCLUDE_BOXES`, since the research question separates HUD from game content                                    |
+| Issue                                                                                                                 | Status              | Resolution                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Near-duplicate frames leak between train and test, inflating accuracy                                                 | ✅ Fixed            | Perceptual-hash grouping with a group-level split, verified by counting leftover twins                                                                |
+| Images are RGBA, but pretrained models expect RGB                                                                     | ✅ Fixed            | Convert every image to RGB when loading                                                                                                               |
+| Standard square resizing and augmentation would distort or move HUD elements                                          | ✅ Fixed            | 16:9 input size (224×384); no flips, rotations or crops                                                                                               |
+| A plain `pip install torch` can install a CPU-only build                                                              | ✅ Handled          | Installed the CUDA build of PyTorch; verified the RTX 4050 is detected                                                                                |
+| DataLoader worker processes can hang in Jupyter on Windows                                                            | ✅ Prevented        | `num_workers = 0` on Windows                                                                                                                          |
+| Training accuracy reached 100% (possible overfitting)                                                                 | ✅ Checked          | Validation and test accuracy stay within 1% (99.3–99.4%); the best checkpoint by validation accuracy (epoch 2) is used                                |
+| Among Us formed one large duplicate group (202 images), slightly above the expected size                              | ✅ Checked          | Inspected example pairs: they are identical static screens (victory screens, menus), so the grouping is correct and the threshold was kept at 6       |
+| pHash only links frames that look alike; different-looking frames from the same video can still cross splits          | ⏳ Known limitation | Will be noted in the final report                                                                                                                     |
+| A fixed pixel-change threshold found no HUD in any game (frames come from many videos; HUDs contain changing numbers) | ✅ Fixed            | Switched to averaging signed edges across frames, with a threshold relative to each game's background                                                 |
+| The HUD detector also flagged fixed-position game content (Forza's chase-camera car, Terraria's centered player)      | ✅ Fixed            | Excluded those regions with `HUD_EXCLUDE_BOXES`, since the research question separates HUD from game content                                          |
+| A fixed pixel-change threshold found no HUD in any game (frames come from many videos; HUDs contain changing numbers) | ✅ Fixed            | Switched to averaging signed edges across frames, with a threshold relative to each game's background                                                 |
+| The HUD detector also flagged fixed-position game content (Forza's chase-camera car, Terraria's centered player)      | ✅ Fixed            | Excluded those regions with `HUD_EXCLUDE_BOXES`; Forza's Grad-CAM ratio dropped from 0.99 to 0.90, confirming the model looks at the car, not the HUD |
+| Grad-CAM heatmaps are coarse (7×12 resolution)                                                                        | ⏳ Known limitation | Findings are confirmed numerically with the HUD-masking tests                                                                                         |
 
 ### Leakage experiment
 

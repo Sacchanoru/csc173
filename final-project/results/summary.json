@@ -79,13 +79,75 @@
     "Among Us": 0.009027777777777777,
     "Apex Legends": 0.1309722222222222,
     "Fortnite": 0.080625,
-    "Forza Horizon": 0.08090277777777778,
+    "Forza Horizon": 0.07291666666666667,
     "Free Fire": 0.10138888888888889,
     "Genshin Impact": 0.03729166666666667,
     "God of War": 0.005347222222222222,
     "Minecraft": 0.08611111111111111,
     "Roblox": 0.11284722222222222,
-    "Terraria": 0.078125
+    "Terraria": 0.06965277777777777
   },
-  "union_mask_area": 0.4000694444444444
+  "union_mask_area": 0.3888888888888889,
+  "gradcam_hud_attention": [
+    {
+      "game": "Among Us",
+      "hud_area": 0.009027777777777777,
+      "cam_share_on_hud": 0.02224682830274105,
+      "ratio": 2.4642640581497783
+    },
+    {
+      "game": "Apex Legends",
+      "hud_area": 0.1309722222222222,
+      "cam_share_on_hud": 0.20750312507152557,
+      "ratio": 1.5843292688387955
+    },
+    {
+      "game": "Fortnite",
+      "hud_area": 0.080625,
+      "cam_share_on_hud": 0.15160717070102692,
+      "ratio": 1.8803990164468454
+    },
+    {
+      "game": "Forza Horizon",
+      "hud_area": 0.07291666666666667,
+      "cam_share_on_hud": 0.06567461788654327,
+      "ratio": 0.9006804738725934
+    },
+    {
+      "game": "Free Fire",
+      "hud_area": 0.10138888888888889,
+      "cam_share_on_hud": 0.14302298426628113,
+      "ratio": 1.4106376530372933
+    },
+    {
+      "game": "Genshin Impact",
+      "hud_area": 0.03729166666666667,
+      "cam_share_on_hud": 0.06339264661073685,
+      "ratio": 1.6999145459862395
+    },
+    {
+      "game": "God of War",
+      "hud_area": 0.005347222222222222,
+      "cam_share_on_hud": 0.004110288806259632,
+      "ratio": 0.7686773871446585
+    },
+    {
+      "game": "Minecraft",
+      "hud_area": 0.08611111111111111,
+      "cam_share_on_hud": 0.1324651539325714,
+      "ratio": 1.5383050134105067
+    },
+    {
+      "game": "Roblox",
+      "hud_area": 0.11284722222222222,
+      "cam_share_on_hud": 0.13613885641098022,
+      "ratio": 1.2063997121957633
+    },
+    {
+      "game": "Terraria",
+      "hud_area": 0.06965277777777777,
+      "cam_share_on_hud": 0.08096080273389816,
+      "ratio": 1.1623485138266536
+    }
+  ]
 }
