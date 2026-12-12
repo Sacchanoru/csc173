@@ -327,5 +327,21 @@
       "HUD_effect (drop_B - drop_C)": 0.0,
       "hud_area": 0.06965277777777777
     }
-  ]
+  ],
+  "masked_training": {
+    "accuracy": 0.9915,
+    "macro_f1": 0.9915153630443309,
+    "per_game_accuracy": {
+      "Among Us": 0.995,
+      "Apex Legends": 1.0,
+      "Fortnite": 0.99,
+      "Forza Horizon": 1.0,
+      "Free Fire": 0.96,
+      "Genshin Impact": 0.995,
+      "God of War": 0.995,
+      "Minecraft": 1.0,
+      "Roblox": 1.0,
+      "Terraria": 0.98
+    }
+  }
 }

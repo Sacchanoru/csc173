@@ -7,18 +7,20 @@
 
 ## 📊 Current Status
 
-| Milestone                                               | Status       | Notes                                                        |
-| ------------------------------------------------------- | ------------ | ------------------------------------------------------------ |
-| Environment setup                                       | ✅ Completed | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)           |
-| Dataset preparation                                     | ✅ Completed | 10,000 images downloaded and preprocessed (10 games × 1,000) |
-| Near-duplicate detection                                | ✅ Completed | Perceptual hashing + grouping of near-identical frames       |
-| Leakage-safe split                                      | ✅ Completed | Near-duplicate groups kept within a single split             |
-| Baseline training (ResNet-18)                           | ✅ Completed | 5 epochs; 99.4% test accuracy on the leakage-safe split      |
-| Leakage experiment (naive vs. safe split)               | ✅ Completed | Naive 99.95% vs. safe 99.40%                                 |
-| HUD detection                                           | ✅ Completed | Automatic, per game, from consistent edges across frames     |
-| Grad-CAM                                                | ✅ Completed | HUD gets above-average attention in 8 of 10 games            |
-| HUD-masking tests                                       | ✅ Completed | HUD hidden: −3.95 points; random patch: −0.35 points         |
-| Optional experiments (masked training, EfficientNet-B0) | ⏳ Next      |                                                              |
+| Milestone                                 | Status                | Notes                                                        |
+| ----------------------------------------- | --------------------- | ------------------------------------------------------------ |
+| Environment setup                         | ✅ Completed          | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)           |
+| Dataset preparation                       | ✅ Completed          | 10,000 images downloaded and preprocessed (10 games × 1,000) |
+| Near-duplicate detection                  | ✅ Completed          | Perceptual hashing + grouping of near-identical frames       |
+| Leakage-safe split                        | ✅ Completed          | Near-duplicate groups kept within a single split             |
+| Baseline training (ResNet-18)             | ✅ Completed          | 5 epochs; 99.4% test accuracy on the leakage-safe split      |
+| Leakage experiment (naive vs. safe split) | ✅ Completed          | Naive 99.95% vs. safe 99.40%                                 |
+| HUD detection                             | ✅ Completed          | Automatic, per game, from consistent edges across frames     |
+| Grad-CAM                                  | ✅ Completed          | HUD gets above-average attention in 8 of 10 games            |
+| HUD-masking tests                         | ✅ Completed          | HUD hidden: −3.95 points; random patch: −0.35 points         |
+| Training without HUDs (union-masked)      | ✅ Completed          | 99.15% with half the screen hidden (baseline: 67.7%)         |
+| EfficientNet-B0 comparison                | ⏳ Not run (optional) |                                                              |
+| Final summary, README and demo video      | ⏳ Next               |                                                              |
 
 ## 1. Dataset Progress
 
@@ -250,6 +252,37 @@ The baseline model (trained on normal images) was tested on the same 2,000 test 
 - **Where the model looks is not what it needs.** Grad-CAM showed above-average attention on the HUD in 8 of 10 games, but masking shows a real dependence in only one or two. Fortnite is the clearest example: the highest Grad-CAM ratio (1.88), yet hiding its HUD costs only 0.5 points, because the model can use other cues just as well.
 - _Caveat:_ test D hides half the screen for every game, much of it game content, so its large drop cannot be attributed to the HUD alone. B vs. C is the main comparison.
 
+### Training without HUDs
+
+To test whether the games can be recognized without their HUDs at all, a second ResNet-18 was trained with the **union mask** applied to every training, validation and test image. The union mask is identical for every game, so its shape gives no hint about the label (a per-game mask could be learned as a "hole shape = game" shortcut). It hides 50.7% of the screen, so this is a harsh test.
+
+**Training curves (masked model):**
+
+![Loss Curve Masked](images/loss_curve_masked.png)
+
+| Game           | Baseline (trained on normal images) | Trained with HUDs masked |
+| -------------- | ----------------------------------- | ------------------------ |
+| Apex Legends   | 42.5%                               | **100.0%**               |
+| Fortnite       | 8.0%                                | **99.0%**                |
+| Free Fire      | 4.0%                                | **96.0%**                |
+| Minecraft      | 64.5%                               | **100.0%**               |
+| Roblox         | 80.0%                               | **100.0%**               |
+| Genshin Impact | 89.0%                               | **99.5%**                |
+| Forza Horizon  | 91.0%                               | **100.0%**               |
+| God of War     | 98.5%                               | **99.5%**                |
+| Among Us       | 99.5%                               | **99.5%**                |
+| Terraria       | 100.0%                              | 98.0%                    |
+| **Overall**    | **67.70%**                          | **99.15%**               |
+
+(Both columns are measured on the same union-masked test images.)
+
+**Observations:**
+
+- **The games are fully recognizable without their HUDs:** forced to learn from the remaining half of the screen, the model reaches 99.15%, almost the same as the baseline on full images (99.4%).
+- **Apex Legends reaches 100%**, even though the baseline's accuracy on it collapsed to 62.5% when its HUD was hidden. The baseline's dependence on the Apex HUD was a **shortcut it chose because it was available**, not something the task requires (shortcut learning, Geirhos et al., 2020).
+- Fortnite and Free Fire show the same pattern most strongly: under 10% for the baseline, 96–99% for the masked model.
+- Training was stable: validation accuracy reached 99.4% (epoch 4) with no sign of overfitting.
+
 ## 3. Challenges Encountered & Solutions
 
 | Issue                                                                                                                                  | Status              | Resolution                                                                                                                                            |
@@ -275,6 +308,7 @@ The baseline model (trained on normal images) was tested on the same 2,000 test 
 - [x] Detect each game's HUD automatically (consistent-edge analysis)
 - [x] Grad-CAM heatmaps and HUD attention share per game
 - [x] HUD-masking tests: normal vs. HUD masked vs. random-mask control
-- [ ] Optional: model trained with HUDs masked; EfficientNet-B0 comparison
+- [x] Optional: model trained with HUDs masked
+- [ ] Optional: EfficientNet-B0 comparison
 - [ ] Record 5-min demo video
 - [ ] Write complete README.md with results
