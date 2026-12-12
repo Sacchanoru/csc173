@@ -74,5 +74,18 @@
       "Roblox": 1.0,
       "Terraria": 1.0
     }
-  }
+  },
+  "hud_area": {
+    "Among Us": 0.009027777777777777,
+    "Apex Legends": 0.1309722222222222,
+    "Fortnite": 0.080625,
+    "Forza Horizon": 0.08090277777777778,
+    "Free Fire": 0.10138888888888889,
+    "Genshin Impact": 0.03729166666666667,
+    "God of War": 0.005347222222222222,
+    "Minecraft": 0.08611111111111111,
+    "Roblox": 0.11284722222222222,
+    "Terraria": 0.078125
+  },
+  "union_mask_area": 0.4000694444444444
 }

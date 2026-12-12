@@ -7,15 +7,16 @@
 
 ## 📊 Current Status
 
-| Milestone                                             | Status       | Notes                                                        |
-| ----------------------------------------------------- | ------------ | ------------------------------------------------------------ |
-| Environment setup                                     | ✅ Completed | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)           |
-| Dataset preparation                                   | ✅ Completed | 10,000 images downloaded and preprocessed (10 games × 1,000) |
-| Near-duplicate detection                              | ✅ Completed | Perceptual hashing + grouping of near-identical frames       |
-| Leakage-safe split                                    | ✅ Completed | Near-duplicate groups kept within a single split             |
-| Baseline training (ResNet-18)                         | ✅ Completed | 5 epochs; 99.4% test accuracy on the leakage-safe split      |
-| Leakage experiment (naive vs. safe split)             | ✅ Completed | Naive 99.95% vs. safe 99.40%                                 |
-| Explainability (HUD detection, Grad-CAM, HUD masking) | ⏳ Next      |                                                              |
+| Milestone                                 | Status       | Notes                                                        |
+| ----------------------------------------- | ------------ | ------------------------------------------------------------ |
+| Environment setup                         | ✅ Completed | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)           |
+| Dataset preparation                       | ✅ Completed | 10,000 images downloaded and preprocessed (10 games × 1,000) |
+| Near-duplicate detection                  | ✅ Completed | Perceptual hashing + grouping of near-identical frames       |
+| Leakage-safe split                        | ✅ Completed | Near-duplicate groups kept within a single split             |
+| Baseline training (ResNet-18)             | ✅ Completed | 5 epochs; 99.4% test accuracy on the leakage-safe split      |
+| Leakage experiment (naive vs. safe split) | ✅ Completed | Naive 99.95% vs. safe 99.40%                                 |
+| HUD detection                             | ✅ Completed | Automatic, per game, from consistent edges across frames     |
+| Grad-CAM and HUD-masking tests            | ⏳ Next      |                                                              |
 
 ## 1. Dataset Progress
 
@@ -61,6 +62,32 @@ Because frames were captured seconds apart from the same videos, many images are
 | Leakage-safe (by group) | 7,000 | 1,000 | 2,000 | **0 (0.0%)**                               |
 
 The naive split, which is how existing public models on this dataset were evaluated, places **23.2%** of test images (463 of 2,000) next to a near-identical twin in the training set. The leakage-safe split reduces this to **0**.
+
+### HUD detection
+
+Each game's HUD was located automatically from 300 training frames per game. Edges were computed in every frame and averaged with their direction kept: HUD edges sit in the same place and point the same way in every frame, so they add up, while moving game-world edges and textures cancel out (the idea used to recover watermarks from many images in Dekel et al., CVPR 2017). Pixels whose averaged edge is more than 8× the game's background level were marked, and each element's outline was joined and filled in.
+
+| Game                   | HUD area (fraction of screen) | What was found                                                   |
+| ---------------------- | ----------------------------- | ---------------------------------------------------------------- |
+| Among Us               | 0.9%                          | Settings buttons (its chat panel is a menu, not a permanent HUD) |
+| Apex Legends           | 13.1%                         | Minimap, health and abilities, ammo, squad info                  |
+| Fortnite               | 8.1%                          | Right-side HUD, bottom bar, part of a recurring title screen     |
+| Forza Horizon          | [ ]%                          | Top bar, bottom gauges                                           |
+| Free Fire              | 10.1%                         | Minimap, side buttons, left bar                                  |
+| Genshin Impact         | 3.7%                          | Minimap, top-right icons, party list                             |
+| God of War             | 0.5%                          | A few health icons (minimal HUD by design)                       |
+| Minecraft              | 8.6%                          | Hotbar, coordinates text, crosshair                              |
+| Roblox                 | 11.3%                         | Top bar, side buttons, bottom hotbar                             |
+| Terraria               | [ ]%                          | Inventory grid, hearts, right-side column                        |
+| **Union of all games** | **[ ]%**                      |                                                                  |
+
+![HUD Masks](images/hud_masks.png)
+
+**Observations:**
+
+- HUD size varies a lot by game: from almost none (God of War, Among Us) to over 10% of the screen (Apex Legends, Roblox, Free Fire).
+- Static is not always HUD: the detector also found fixed-position game content, namely the player's car in Forza Horizon (chase camera) and the centered player character in Terraria. These regions were excluded so the HUD experiments separate interface from game content.
+- Because each game places its HUD differently, the union of all masks covers a large part of the screen. This matters for experiments that apply the same mask to every game.
 
 ## 2. Training Progress
 
@@ -125,16 +152,18 @@ The ResNet-18 baseline was trained on the leakage-safe split for 5 epochs. The c
 
 ## 3. Challenges Encountered & Solutions
 
-| Issue                                                                                                        | Status              | Resolution                                                                                                                                      |
-| ------------------------------------------------------------------------------------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Near-duplicate frames leak between train and test, inflating accuracy                                        | ✅ Fixed            | Perceptual-hash grouping with a group-level split, verified by counting leftover twins                                                          |
-| Images are RGBA, but pretrained models expect RGB                                                            | ✅ Fixed            | Convert every image to RGB when loading                                                                                                         |
-| Standard square resizing and augmentation would distort or move HUD elements                                 | ✅ Fixed            | 16:9 input size (224×384); no flips, rotations or crops                                                                                         |
-| A plain `pip install torch` can install a CPU-only build                                                     | ✅ Handled          | Installed the CUDA build of PyTorch; verified the RTX 4050 is detected                                                                          |
-| DataLoader worker processes can hang in Jupyter on Windows                                                   | ✅ Prevented        | `num_workers = 0` on Windows                                                                                                                    |
-| Training accuracy reached 100% (possible overfitting)                                                        | ✅ Checked          | Validation and test accuracy stay within 1% (99.3–99.4%); the best checkpoint by validation accuracy (epoch 2) is used                          |
-| Among Us formed one large duplicate group (202 images), slightly above the expected size                     | ✅ Checked          | Inspected example pairs: they are identical static screens (victory screens, menus), so the grouping is correct and the threshold was kept at 6 |
-| pHash only links frames that look alike; different-looking frames from the same video can still cross splits | ⏳ Known limitation | Will be noted in the final report                                                                                                               |
+| Issue                                                                                                                 | Status              | Resolution                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Near-duplicate frames leak between train and test, inflating accuracy                                                 | ✅ Fixed            | Perceptual-hash grouping with a group-level split, verified by counting leftover twins                                                          |
+| Images are RGBA, but pretrained models expect RGB                                                                     | ✅ Fixed            | Convert every image to RGB when loading                                                                                                         |
+| Standard square resizing and augmentation would distort or move HUD elements                                          | ✅ Fixed            | 16:9 input size (224×384); no flips, rotations or crops                                                                                         |
+| A plain `pip install torch` can install a CPU-only build                                                              | ✅ Handled          | Installed the CUDA build of PyTorch; verified the RTX 4050 is detected                                                                          |
+| DataLoader worker processes can hang in Jupyter on Windows                                                            | ✅ Prevented        | `num_workers = 0` on Windows                                                                                                                    |
+| Training accuracy reached 100% (possible overfitting)                                                                 | ✅ Checked          | Validation and test accuracy stay within 1% (99.3–99.4%); the best checkpoint by validation accuracy (epoch 2) is used                          |
+| Among Us formed one large duplicate group (202 images), slightly above the expected size                              | ✅ Checked          | Inspected example pairs: they are identical static screens (victory screens, menus), so the grouping is correct and the threshold was kept at 6 |
+| pHash only links frames that look alike; different-looking frames from the same video can still cross splits          | ⏳ Known limitation | Will be noted in the final report                                                                                                               |
+| A fixed pixel-change threshold found no HUD in any game (frames come from many videos; HUDs contain changing numbers) | ✅ Fixed            | Switched to averaging signed edges across frames, with a threshold relative to each game's background                                           |
+| The HUD detector also flagged fixed-position game content (Forza's chase-camera car, Terraria's centered player)      | ✅ Fixed            | Excluded those regions with `HUD_EXCLUDE_BOXES`, since the research question separates HUD from game content                                    |
 
 ### Leakage experiment
 
@@ -157,7 +186,7 @@ The same model and settings were trained and tested on the naive random split, w
 
 - [x] Train the ResNet-18 baseline on the leakage-safe split and evaluate it
 - [x] Leakage experiment: train the same model on the naive split and compare accuracies
-- [ ] Detect each game's HUD automatically (static-pixel analysis)
+- [x] Detect each game's HUD automatically (static-pixel analysis)
 - [ ] Grad-CAM heatmaps and HUD attention share per game
 - [ ] HUD-masking tests: normal vs. HUD masked vs. random-mask control
 - [ ] Optional: model trained with HUDs masked; EfficientNet-B0 comparison
