@@ -7,15 +7,15 @@
 
 ## 📊 Current Status
 
-| Milestone                                             | Status         | Notes                                                        |
-| ----------------------------------------------------- | -------------- | ------------------------------------------------------------ |
-| Environment setup                                     | ✅ Completed   | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)           |
-| Dataset preparation                                   | ✅ Completed   | 10,000 images downloaded and preprocessed (10 games × 1,000) |
-| Near-duplicate detection                              | ✅ Completed   | Perceptual hashing + grouping of near-identical frames       |
-| Leakage-safe split                                    | ✅ Completed   | Near-duplicate groups kept within a single split             |
-| Baseline training (ResNet-18)                         | ✅ Completed   | 5 epochs; 99.4% test accuracy on the leakage-safe split      |
-| Leakage experiment (naive vs. safe split)             | ⏳ Next        |                                                              |
-| Explainability (HUD detection, Grad-CAM, HUD masking) | ⏳ Not started |                                                              |
+| Milestone                                             | Status       | Notes                                                        |
+| ----------------------------------------------------- | ------------ | ------------------------------------------------------------ |
+| Environment setup                                     | ✅ Completed | PyTorch with CUDA on an RTX 4050 Laptop GPU (6 GB)           |
+| Dataset preparation                                   | ✅ Completed | 10,000 images downloaded and preprocessed (10 games × 1,000) |
+| Near-duplicate detection                              | ✅ Completed | Perceptual hashing + grouping of near-identical frames       |
+| Leakage-safe split                                    | ✅ Completed | Near-duplicate groups kept within a single split             |
+| Baseline training (ResNet-18)                         | ✅ Completed | 5 epochs; 99.4% test accuracy on the leakage-safe split      |
+| Leakage experiment (naive vs. safe split)             | ✅ Completed | Naive 99.95% vs. safe 99.40%                                 |
+| Explainability (HUD detection, Grad-CAM, HUD masking) | ⏳ Next      |                                                              |
 
 ## 1. Dataset Progress
 
@@ -136,10 +136,27 @@ The ResNet-18 baseline was trained on the leakage-safe split for 5 epochs. The c
 | Among Us formed one large duplicate group (202 images), slightly above the expected size                     | ✅ Checked          | Inspected example pairs: they are identical static screens (victory screens, menus), so the grouping is correct and the threshold was kept at 6 |
 | pHash only links frames that look alike; different-looking frames from the same video can still cross splits | ⏳ Known limitation | Will be noted in the final report                                                                                                               |
 
+### Leakage experiment
+
+The same model and settings were trained and tested on the naive random split, which is how existing public models on this dataset were evaluated.
+
+| Split                   | Test accuracy | Macro F1 | Errors (of 2,000) | Best val accuracy |
+| ----------------------- | ------------- | -------- | ----------------- | ----------------- |
+| Naive (random by frame) | 99.95%        | 0.9995   | 1                 | 100.0%            |
+| Leakage-safe (by group) | 99.40%        | 0.9940   | 12                | 99.8%             |
+
+**Observations:**
+
+- **The naive split reproduces the published result:** 99.95%, nearly identical to the 99.93% reported by a public model trained with a random split on the same dataset.
+- **Removing near-duplicate leakage lowers accuracy by only 0.55 percentage points, but the error rate rises 12×** (from 1 to 12 errors out of 2,000).
+- **Validation is contaminated too on the naive split:** validation accuracy reaches 100% from epoch 3, so selecting the best epoch on a leaky validation set is also unreliable.
+- **Leakage explains only a small part of the high accuracy.** The model still reaches 99.4% without near-duplicate twins, so something else makes the task this easy. The explainability experiments test whether that is the games' visual content or shortcuts such as HUD elements.
+- _Caveat:_ the two splits use different test images, so part of the gap may come from which images landed in each test set, not only from leakage.
+
 ## 4. Next Steps (Before Final Submission)
 
 - [x] Train the ResNet-18 baseline on the leakage-safe split and evaluate it
-- [ ] Leakage experiment: train the same model on the naive split and compare accuracies
+- [x] Leakage experiment: train the same model on the naive split and compare accuracies
 - [ ] Detect each game's HUD automatically (static-pixel analysis)
 - [ ] Grad-CAM heatmaps and HUD attention share per game
 - [ ] HUD-masking tests: normal vs. HUD masked vs. random-mask control

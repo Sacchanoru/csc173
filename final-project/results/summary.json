@@ -58,5 +58,21 @@
       0.993,
       0.993
     ]
+  },
+  "baseline_naive_split": {
+    "accuracy": 0.9995,
+    "macro_f1": 0.9994999968749806,
+    "per_game_accuracy": {
+      "Among Us": 1.0,
+      "Apex Legends": 0.995,
+      "Fortnite": 1.0,
+      "Forza Horizon": 1.0,
+      "Free Fire": 1.0,
+      "Genshin Impact": 1.0,
+      "God of War": 1.0,
+      "Minecraft": 1.0,
+      "Roblox": 1.0,
+      "Terraria": 1.0
+    }
   }
 }
