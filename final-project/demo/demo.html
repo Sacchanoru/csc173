@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game or HUD? An explainable game screenshot classifier</title>
+<meta name="description" content="A ResNet-18 identifies games from screenshots. Watch where it looks, hide the HUD, and see whether it still knows the game.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/chakra-petch@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/chakra-petch@5/700.css">
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js"></script>
+<style>
+  :root {
+    --bg: #121826;
+    --panel: #1a2234;
+    --raise: #212b40;
+    --line: #2c3852;
+    --ink: #e8edf5;
+    --muted: #95a1b8;
+    --cool: #3d95ee;
+    --hot: #e8702e;
+    --warn: #f2b33d;
+    --body: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --display: "Chakra Petch", "Archivo Variable", system-ui, sans-serif;
+    --spectrum: linear-gradient(90deg, #00007f, #0000ff, #007fff, #00ffff, #7fff7f, #ffff00, #ff7f00, #ff0000, #7f0000);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body);
+    font-size: 16px; line-height: 1.55; font-variant-numeric: tabular-nums;
+  }
+  a { color: inherit; }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--cool); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  /* ---------- navigation ---------- */
+  .nav {
+    position: sticky; top: 0; z-index: 10; height: 56px;
+    display: flex; align-items: center; gap: 28px; padding: 0 28px;
+    background: rgba(18, 24, 38, .92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--display); font-weight: 700; font-size: 19px; }
+  .mark { position: relative; width: 22px; height: 16px; }
+  .mark::before, .mark::after {
+    content: ""; position: absolute; width: 7px; height: 7px; border: 2px solid var(--ink);
+  }
+  .mark::before { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+  .mark::after { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+  .mark i { position: absolute; left: 6px; right: 6px; top: 7px; height: 2px; background: var(--spectrum); }
+  .nav nav { display: flex; gap: 22px; margin-left: 12px; }
+  .nav nav a { text-decoration: none; color: var(--muted); font-size: 15px; }
+  .nav nav a:hover { color: var(--ink); }
+  .nav .gh {
+    margin-left: auto; text-decoration: none; font-size: 14px; padding: 6px 12px;
+    border: 1px solid var(--line); border-radius: 6px; color: var(--ink);
+  }
+  .nav .gh:hover { border-color: var(--muted); }
+
+  main { max-width: 1440px; margin: 0 auto; padding: 0 28px; }
+  section { padding: 56px 0; }
+  section + section { border-top: 1px solid var(--line); }
+  h2 { font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1.15; margin: 0 0 8px; letter-spacing: -0.005em; }
+  .section-lead { color: var(--muted); max-width: 64ch; margin: 0 0 32px; }
+
+  /* ---------- demo ---------- */
+  .demo { padding: 18px 0 24px; --fw: max(560px, min(calc(100vw - 56px - 358px), calc((100vh - 400px) * 16 / 9 + 20px), 1062px)); }
+  .demo-inner { width: min(100%, calc(var(--fw) + 358px)); }
+  .intro > div { flex: 1; min-width: 0; }
+  .intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 12px; }
+  .intro h1 { font-family: var(--display); font-weight: 700; font-size: 32px; line-height: 1.1; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .intro p { margin: 0; color: var(--muted); }
+  .model-pick { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  @media (max-width: 700px) { .model-pick select { width: 100%; } }
+  select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+  .model-pick select { width: 340px; font-size: 15px; color: var(--ink); }
+
+  .workspace { display: flex; gap: 18px; align-items: stretch; }
+  .viewer-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 1 1 auto; }
+
+  .frame { position: relative; padding: 10px; width: 100%; }
+  .frame .c { position: absolute; width: 22px; height: 22px; border: 2px solid var(--line); transition: border-color .3s ease; }
+  .frame .c.tl { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+  .frame .c.tr { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+  .frame .c.bl { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+  .frame .c.br { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+  .frame.live .c { border-color: var(--cool); }
+  .stage { position: relative; aspect-ratio: 16 / 9; width: 100%; background: #0e1320; border-radius: 3px; overflow: hidden; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage.drag { outline: 2px dashed var(--cool); outline-offset: -10px; }
+  .empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 6px; padding: 24px; color: var(--muted); }
+  .empty strong { font-family: var(--display); font-weight: 600; font-size: 24px; color: var(--ink); }
+  .viewopts {
+    position: absolute; right: 12px; top: 12px; display: flex; align-items: center; gap: 14px;
+    opacity: 0; transition: opacity .2s ease;
+    background: rgba(14, 19, 32, .88); padding: 6px 12px; border-radius: 6px; font-size: 13px; color: var(--muted);
+  }
+  .stage:hover .viewopts, .viewopts:focus-within { opacity: 1; }
+  @media (hover: none) { .viewopts { opacity: 1; } }
+  .viewopts label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .viewopts input[type="checkbox"] { accent-color: var(--cool); margin: 0; }
+
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 0 10px; }
+  .tgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .modes { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .modes button { background: transparent; border: 0; padding: 8px 14px; cursor: pointer; color: var(--muted); border-right: 1px solid var(--line); font-size: 15px; }
+  .modes button:last-child { border-right: 0; }
+  .modes button:hover:not(:disabled) { color: var(--ink); }
+  .modes button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
+  .modes button:disabled { opacity: .35; cursor: not-allowed; }
+  kbd { font: inherit; font-size: 12px; opacity: .55; margin-left: 6px; }
+  .opt { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; }
+  .opt input[type="checkbox"] { accent-color: var(--cool); width: 16px; height: 16px; margin: 0; }
+  .btn {
+    background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px;
+    cursor: pointer; color: var(--muted); font-size: 14px;
+  }
+  .btn:hover { color: var(--ink); border-color: var(--muted); }
+  .btn.primary { background: var(--cool); border-color: var(--cool); color: #0b1424; font-weight: 600; }
+  .btn.primary:hover { background: #5aa8f2; border-color: #5aa8f2; color: #0b1424; }
+  .btn.primary kbd { opacity: .7; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 90px; height: 18px; background: transparent; margin: 0; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--cool); margin-top: -5px; border: 0; }
+  input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+  input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--cool); border: 0; }
+
+  /* readout panel */
+  .readout {
+    flex: 0 0 340px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 16px; margin-top: 10px;
+  }
+  .stepcard { display: none; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+  .readout.stepping .stepcard { display: block; }
+  .readout.stepping .facts, .readout.stepping .low { display: none !important; }
+  .readout.stepping .verdict .game { font-size: 30px; }
+  .readout.stepping .verdict .was:empty { display: none; }
+  .readout.stepping .verdict .conf { min-height: 0; }
+  .progress { display: flex; gap: 3px; margin-bottom: 10px; }
+  .progress span { flex: 1; height: 4px; border-radius: 2px; background: var(--line); transition: background .3s ease; }
+  .stepcard .step { font-size: 13px; color: var(--muted); }
+  .stepcard .title { font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.2; margin: 2px 0 4px; }
+  .stepcard .sub { font-size: 14.5px; color: #c8d0dc; }
+  .legend { display: none; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .legend i { display: block; flex: 1; max-width: 160px; height: 8px; border-radius: 4px; }
+  .stepnav { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .stepnav .btn.primary { flex: 1; }
+  .stepnav .btn:disabled { opacity: .35; cursor: default; }
+  .btn.link { border-color: transparent; }
+  .verdict.gone { display: none; }
+  .playback { margin-top: auto; border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .playback .btn.primary { width: 100%; padding: 9px 12px; font-size: 15px; }
+  .verdict .lead { color: var(--muted); font-size: 14px; }
+  .verdict .game { font-family: var(--display); font-weight: 700; font-size: 38px; line-height: 1.05; margin: 4px 0 2px; overflow-wrap: anywhere; }
+  .verdict .conf { font-family: var(--display); font-weight: 600; font-size: 24px; min-height: 31px; }
+  .verdict .was { color: var(--muted); font-size: 14.5px; min-height: 22px; }
+  .verdict .was b { color: var(--ink); font-weight: 600; }
+  .low { color: var(--warn); font-size: 14px; margin-top: 6px; }
+  .verdict, .bars, .facts { transition: opacity .35s ease; }
+  .hidden-soft { opacity: 0; }
+  .bars { display: grid; gap: 9px; }
+  .bar { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 14px; }
+  .bar .track { grid-column: 1 / -1; height: 6px; background: var(--raise); border-radius: 3px; overflow: hidden; }
+  .bar .fill { height: 100%; width: 0; background: var(--muted); border-radius: 3px; transition: width .35s ease; }
+  .bars.slow .fill { transition-duration: 1.1s; }
+  .bar:first-child .fill { background: var(--cool); }
+  .facts { display: grid; gap: 10px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+  .facts p { margin: 0; }
+  .facts b { color: var(--ink); font-weight: 600; }
+  .readout .placeholder { color: var(--muted); font-size: 14px; }
+
+  /* screenshot tray */
+  .tray { margin-top: 14px; }
+  .tray-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; flex-wrap: wrap; }
+  .tray-head h3 { font-family: var(--display); font-weight: 600; font-size: 18px; margin: 0; }
+  .tray-head p { margin: 0; color: var(--muted); font-size: 14px; }
+  .strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; align-items: stretch; }
+  .tile {
+    flex: 0 0 148px; aspect-ratio: 16 / 9; padding: 0; border: 2px solid transparent; border-radius: 6px;
+    overflow: hidden; cursor: pointer; background: #0e1320; position: relative;
+  }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile span {
+    position: absolute; left: 0; right: 0; bottom: 0; font-size: 12px; padding: 2px 6px; text-align: left;
+    background: linear-gradient(transparent, rgba(14, 19, 32, .95)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tile[aria-current="true"] { border-color: var(--cool); }
+  .tile.add {
+    display: grid; place-content: center; text-align: center; border: 1px dashed var(--muted);
+    color: var(--muted); font-size: 14px; line-height: 1.3; padding: 8px;
+  }
+  .tile.add:hover { color: var(--ink); border-color: var(--ink); }
+  .divider { flex: 0 0 auto; display: flex; align-items: center; padding: 0 4px 0 12px; border-left: 1px solid var(--line); margin-left: 6px; color: var(--muted); font-size: 13px; width: 92px; line-height: 1.3; }
+  .status { font-size: 13px; color: var(--muted); margin-left: auto; }
+  .status.err { color: var(--warn); }
+
+  /* ---------- how it works ---------- */
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; counter-reset: s; margin: 0; padding: 0; }
+  .steps li { list-style: none; position: relative; padding-top: 18px; border-top: 2px solid var(--line); }
+  .steps li::before {
+    counter-increment: s; content: counter(s); font-family: var(--display); font-weight: 700; font-size: 15px;
+    color: var(--cool); display: block; margin-bottom: 6px;
+  }
+  .steps h3 { font-family: var(--display); font-weight: 600; font-size: 20px; margin: 0 0 6px; line-height: 1.2; }
+  .steps p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* ---------- findings ---------- */
+  .finding { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px; padding: 24px 0; border-top: 1px solid var(--line); }
+  .finding:first-of-type { border-top: 0; padding-top: 0; }
+  .finding h3 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0 0 6px; line-height: 1.2; }
+  .finding p { margin: 0; color: var(--muted); font-size: 15px; max-width: 60ch; }
+  .pair { display: grid; gap: 12px; align-content: center; }
+  .hb { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: center; gap: 14px; font-size: 14px; }
+  .hb .lab { color: var(--muted); text-align: right; }
+  .hb .track { position: relative; height: 22px; background: linear-gradient(90deg, var(--raise) 0 calc(100% - 1px), var(--line) 0) ; border-radius: 0 4px 4px 0; }
+  .hb .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
+  .hb .fill.ref { background: var(--cool); }
+  .hb .fill.alt { background: var(--hot); }
+  .hb .val { position: absolute; top: 50%; transform: translateY(-50%); right: 8px; font-weight: 600; color: var(--ink); font-size: 13.5px; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .scale { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; font-size: 12px; color: var(--muted); }
+  .scale div { display: flex; justify-content: space-between; }
+  .finding-note { color: var(--muted); font-size: 14px; margin-top: 20px; }
+
+  /* ---------- about ---------- */
+  .about { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 48px; }
+  .about p { margin: 0 0 12px; color: var(--muted); max-width: 66ch; }
+  .about p b { color: var(--ink); font-weight: 600; }
+  .links { display: grid; gap: 10px; align-content: start; }
+  .links a { display: block; text-decoration: none; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; }
+  .links a:hover { border-color: var(--muted); }
+  .links a strong { display: block; font-family: var(--display); font-weight: 600; font-size: 17px; }
+  .links a span { color: var(--muted); font-size: 14px; }
+  footer { border-top: 1px solid var(--line); padding: 22px 28px; color: var(--muted); font-size: 13px; max-width: 1440px; margin: 0 auto; }
+
+  @media (max-width: 1100px) {
+    .demo-inner { width: 100%; }
+    .workspace { flex-direction: column; }
+    .readout { flex: none; }
+    .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .finding, .about { grid-template-columns: 1fr; gap: 18px; }
+  }
+  @media (max-width: 700px) {
+    .nav nav { display: none; }
+    .intro { flex-direction: column; align-items: stretch; }
+    .steps { grid-template-columns: 1fr; }
+    .hb, .scale { grid-template-columns: 110px minmax(0, 1fr); }
+    .viewopts { gap: 8px; font-size: 12px; padding: 4px 8px; right: 6px; top: 6px; }
+    .viewopts input[type="range"] { width: 54px; }
+    .modes { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar .fill, .verdict, .bars, .facts, .progress span, .viewopts { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#demo"><span class="mark"><i></i></span>Game or HUD?</a>
+  <nav aria-label="Sections">
+    <a href="#demo">Demo</a>
+    <a href="#how">How it works</a>
+    <a href="#findings">Findings</a>
+    <a href="#about">About</a>
+  </nav>
+  <a class="gh" href="https://github.com/Sacchanoru/csc173/tree/main/final-project" target="_blank" rel="noopener">View on GitHub</a>
+</header>
+
+<main>
+  <section class="demo" id="demo">
+   <div class="demo-inner">
+    <div class="intro">
+      <div>
+        <h1>Is the model recognizing the game, or just its HUD?</h1>
+        <p>Add a screenshot, watch where the model looks, then hide the HUD and see whether it still knows the game.</p>
+      </div>
+      <label class="model-pick">Model <select id="model"></select></label>
+    </div>
+
+    <div class="workspace">
+      <div class="viewer-col">
+        <div class="frame" id="frame">
+          <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+          <div class="stage" id="stage">
+            <canvas id="canvas"></canvas>
+            <div class="empty" id="empty">
+              <strong>Drop a screenshot here</strong>
+              <span>or paste one with Ctrl+V, or pick one below.</span>
+            </div>
+            <div class="viewopts">
+              <label><input type="checkbox" id="showHeat" checked> Heatmap</label>
+              <label><input type="checkbox" id="showHud" checked> HUD outline</label>
+              <label>Opacity <input type="range" id="opacity" min="0" max="1" step="0.05" value="0.55" aria-label="Heatmap opacity"></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="tgroup">
+            <div class="modes" role="group" aria-label="What to hide">
+              <button data-mode="normal" aria-pressed="true">Normal<kbd>1</kbd></button>
+              <button data-mode="hud" aria-pressed="false">Hide HUD<kbd>2</kbd></button>
+            </div>
+            <label class="opt">HUD of <select id="hudTarget"></select></label>
+          </div>
+        </div>
+      </div>
+
+      <aside class="readout" id="readout" aria-label="Prediction">
+        <div class="stepcard" id="caption" aria-live="polite">
+          <div class="progress" id="progress"></div>
+          <div class="step" id="capStep"></div>
+          <div class="title" id="capTitle"></div>
+          <div class="sub" id="capSub"></div>
+          <div class="legend" id="legend"><span id="legLo">weak</span><i id="legBar"></i><span id="legHi">strong</span></div>
+          <div class="stepnav">
+            <button class="btn" id="prevStep">Back<kbd>←</kbd></button>
+            <button class="btn primary" id="nextStep">Next<kbd>→</kbd></button>
+            <button class="btn link" id="skipStep" title="Skip to the result (Esc)">Skip</button>
+          </div>
+        </div>
+        <div class="verdict" id="verdict" aria-live="polite">
+          <div class="lead" id="lead">Prediction</div>
+          <div class="game" id="game">–</div>
+          <div class="conf" id="conf"></div>
+          <div class="was" id="was"></div>
+          <div class="low" id="low" hidden>Low confidence. The model only knows the 10 games it was trained on.</div>
+        </div>
+        <div class="bars" id="bars"></div>
+        <div class="facts" id="facts"><p class="placeholder">Pick a screenshot to see the model's top guesses and how much of its attention lands on the HUD.</p></div>
+        <div class="playback">
+          <label class="opt"><input type="checkbox" id="stepMode" checked> Step by step</label>
+          <label class="opt">Speed <select id="speed"><option value="manual" selected>Manual</option><option value="1.6">Slow</option><option value="1">Normal</option><option value="0.55">Fast</option></select></label>
+          <button class="btn primary" id="replay" title="Replay the analysis step by step (Space)">Replay<kbd>Space</kbd></button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="tray">
+      <div class="tray-head">
+        <h3>Screenshots</h3>
+        <p>Your images are processed in this browser and never uploaded. Wider or taller images are center-cropped to 16:9.</p>
+        <div class="status" id="status" role="status"></div>
+      </div>
+      <div class="strip" id="strip">
+        <label class="tile add" title="Add screenshots">+ Add screenshots<input type="file" id="file" accept="image/*" multiple hidden></label>
+      </div>
+    </div>
+   </div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <p class="section-lead">A ResNet-18 names the game in a screenshot with 99.4% accuracy. The demo runs it once, in a fraction of a second, and Step by step replays what it computed at each stage, one step at a time, so you can follow it. Behind the demo is a four-part experiment.</p>
+    <ol class="steps">
+      <li><h3>Remove near-duplicate frames</h3><p>The dataset's frames were saved seconds apart from the same videos. Perceptual hashing groups near-identical frames, and each group stays in one split, so no test image has a twin in training.</p></li>
+      <li><h3>Train the classifiers</h3><p>ResNet-18 and EfficientNet-B0, pretrained on ImageNet, are fine-tuned on 7,000 frames from 10 games at 384×224 pixels.</p></li>
+      <li><h3>Find each game's HUD</h3><p>Averaging edges across 300 frames per game cancels out the moving world and keeps what never moves: health bars, minimaps and hotbars.</p></li>
+      <li><h3>Hide it and compare</h3><p>Accuracy is measured with the HUD hidden, and with a random patch of the same size hidden. The difference is how much the model depends on the HUD itself.</p></li>
+    </ol>
+  </section>
+
+  <section id="findings">
+    <h2>Findings</h2>
+    <p class="section-lead">Test accuracy of the baseline ResNet-18 on 2,000 held-out frames, unless noted. In each pair, blue is the reference condition and orange is the changed one.</p>
+
+    <div class="finding">
+      <div><h3>Leakage barely changes the score</h3><p>A random split puts near-identical frames in both training and test. The leakage-safe split costs only 0.55 points, but the errors rise from 1 to 12, mostly an Apex Legends loading screen the model never saw in training.</p></div>
+      <div class="pair">
+        <div class="hb" title="Random frame split: 99.95%"><span class="lab">Random frame split</span><div class="track"><div class="fill ref" style="width:99.95%"><span class="val">99.95%</span></div></div></div>
+        <div class="hb" title="Leakage-safe split: 99.40%"><span class="lab">Leakage-safe split</span><div class="track"><div class="fill alt" style="width:99.40%"><span class="val">99.40%</span></div></div></div>
+        <div class="scale"><span></span><div><span>0%</span><span>50%</span><span>100%</span></div></div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div><h3>Hiding the HUD hurts more than hiding a random patch</h3><p>Hiding each game's HUD costs 3.95 points; hiding a patch of the same size elsewhere costs 0.35. So the HUD matters, but most of the accuracy comes from the game world.</p></div>
+      <div class="pair">
+        <div class="hb" title="Random patch hidden: 99.05%"><span class="lab">Random patch hidden</span><div class="track"><div class="fill ref" style="width:99.05%"><span class="val">99.05%</span></div></div></div>
+        <div class="hb" title="HUD hidden: 95.45%"><span class="lab">HUD hidden</span><div class="track"><div class="fill alt" style="width:95.45%"><span class="val">95.45%</span></div></div></div>
+        <div class="scale"><span></span><div><span>0%</span><span>50%</span><span>100%</span></div></div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div><h3>Apex Legends leans on its HUD</h3><p>Almost all of that drop comes from one game. Without its HUD, Apex Legends falls 30.5 points more than with a random patch hidden. For God of War, Roblox and Terraria the HUD makes no difference.</p></div>
+      <div class="pair">
+        <div class="hb" title="Apex Legends, random patch hidden: 93.0%"><span class="lab">Apex, random patch hidden</span><div class="track"><div class="fill ref" style="width:93%"><span class="val">93.0%</span></div></div></div>
+        <div class="hb" title="Apex Legends, HUD hidden: 62.5%"><span class="lab">Apex, HUD hidden</span><div class="track"><div class="fill alt" style="width:62.5%"><span class="val">62.5%</span></div></div></div>
+        <div class="scale"><span></span><div><span>0%</span><span>50%</span><span>100%</span></div></div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div><h3>The HUD is a shortcut, not a need</h3><p>With every game's HUD area hidden (half the screen), the normal model drops to 67.7%. A model trained that way from the start reaches 99.15%, including 100% on Apex Legends.</p></div>
+      <div class="pair">
+        <div class="hb" title="Trained on normal images, all HUD areas hidden: 67.70%"><span class="lab">Trained on normal images</span><div class="track"><div class="fill ref" style="width:67.7%"><span class="val">67.70%</span></div></div></div>
+        <div class="hb" title="Trained with HUDs hidden, all HUD areas hidden: 99.15%"><span class="lab">Trained with HUDs hidden</span><div class="track"><div class="fill alt" style="width:99.15%"><span class="val">99.15%</span></div></div></div>
+        <div class="scale"><span></span><div><span>0%</span><span>50%</span><span>100%</span></div></div>
+      </div>
+    </div>
+    <p class="finding-note">EfficientNet-B0 shows the same pattern, more weakly: hiding the Apex Legends HUD costs it 15.0 points instead of 30.5. Grad-CAM put extra attention on the HUD in 8 of 10 games, but hiding it mattered in only one or two, so where a model looks is not always what it needs.</p>
+  </section>
+
+  <section id="about">
+    <h2>About</h2>
+    <div class="about">
+      <div>
+        <p>Built by <b>Zjann Henry Cuajotor</b> as a final project for CSC173 Intelligent Systems at Mindanao State University – Iligan Institute of Technology.</p>
+        <p>The models were trained on the <b>Gameplay Images</b> dataset: 10,000 frames of 10 games taken from YouTube gameplay videos, released under CC BY 4.0. The games' art and interfaces belong to their publishers.</p>
+        <p>This page runs the trained models in your browser with ONNX Runtime Web. The heatmap is Grad-CAM, which for these models is identical to CAM, and hidden areas are filled with the dataset's mean color, as in the experiments.</p>
+      </div>
+      <div class="links">
+        <a href="https://github.com/Sacchanoru/csc173/tree/main/final-project" target="_blank" rel="noopener"><strong>Project on GitHub</strong><span>Notebook, results and figures</span></a>
+        <a href="https://github.com/Sacchanoru/csc173/blob/main/final-project/README.md" target="_blank" rel="noopener"><strong>Full report</strong><span>Methods, all results, limitations and references</span></a>
+        <a href="https://huggingface.co/datasets/Bingsu/Gameplay_Images" target="_blank" rel="noopener"><strong>Gameplay Images dataset</strong><span>Hugging Face mirror, CC BY 4.0</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>CSC173 Intelligent Systems final project, Mindanao State University – Iligan Institute of Technology.</footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const S = {
+  meta: null, sessions: {}, modelIdx: 0,
+  entries: [], cur: null,
+  mode: "normal", hudTarget: "auto", randMask: null, randFor: null, randId: 0,
+  showHeat: true, showHud: true, opacity: 0.55, stepMode: true, speed: "manual", anim: 0,
+  last: null, queue: Promise.resolve(), token: 0, view: { kind: "final" },
+};
+const MEAN_RGB = [124, 116, 104];
+
+/* ---------- masks ---------- */
+function unpack(b64, n) {
+  const bin = atob(b64), out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) out[i] = (bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
+  return out;
+}
+function maskArea(m) { let s = 0; for (const v of m) s += v; return s / m.length; }
+
+// Same shape and area as the HUD mask, circularly shifted to a place with little overlap (as in the notebook).
+function shiftedMask(m) {
+  const [gh, gw] = S.meta.hud_grid, total = m.reduce((a, b) => a + b, 0);
+  if (!total) return new Uint8Array(m.length);
+  let best = null;
+  for (let t = 0; t < 2000; t++) {
+    const dy = Math.floor(Math.random() * gh), dx = Math.floor(Math.random() * gw);
+    const s = new Uint8Array(m.length); let ov = 0;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      if (m[y * gw + x]) s[((y + dy) % gh) * gw + ((x + dx) % gw)] = 1;
+    }
+    for (let i = 0; i < m.length; i++) if (s[i] && m[i]) ov++;
+    const r = ov / total;
+    if (!best || r < best.r) best = { r, s };
+    if (r <= 0.05) return s;
+  }
+  return best.s;
+}
+
+/* ---------- images ---------- */
+function stepDown(src, w, h) {
+  // Halve repeatedly before the final resize, for a smooth (antialiased) downscale like PIL.
+  let c = src, cw = src.width, ch = src.height;
+  while (cw / 2 >= w && ch / 2 >= h) {
+    const n = document.createElement("canvas");
+    n.width = Math.round(cw / 2); n.height = Math.round(ch / 2);
+    const g = n.getContext("2d"); g.imageSmoothingQuality = "high";
+    g.drawImage(c, 0, 0, n.width, n.height); c = n; cw = n.width; ch = n.height;
+  }
+  const out = document.createElement("canvas"); out.width = w; out.height = h;
+  const g = out.getContext("2d"); g.imageSmoothingQuality = "high";
+  g.drawImage(c, 0, 0, w, h);
+  return out;
+}
+
+function makeEntry(img, name, group, note = "") {
+  const ar = img.naturalWidth / img.naturalHeight, target = 16 / 9;
+  let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight, cropped = false;
+  if (Math.abs(ar - target) > 0.01) {
+    cropped = true;
+    if (ar > target) { sw = Math.round(sh * target); sx = Math.round((img.naturalWidth - sw) / 2); }
+    else { sh = Math.round(sw / target); sy = Math.round((img.naturalHeight - sh) / 2); }
+  }
+  const crop = document.createElement("canvas"); crop.width = sw; crop.height = sh;
+  crop.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  const dw = Math.min(1600, sw), display = stepDown(crop, dw, Math.round(dw * 9 / 16));
+  const [H, W] = S.meta.input_size;
+  const inputCanvas = stepDown(crop, W, H);
+  const input = inputCanvas.getContext("2d").getImageData(0, 0, W, H);
+  const thumb = stepDown(crop, 320, 180).toDataURL("image/jpeg", 0.85);
+  return { id: Math.random().toString(36).slice(2), name, group, note, display, input, inputCanvas, thumb,
+           cropped, srcSize: [img.naturalWidth, img.naturalHeight], cache: {} };
+}
+
+function loadImage(url) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+}
+
+async function addFiles(files) {
+  let first = null;
+  for (const f of files) {
+    if (!f || !f.type.startsWith("image/")) continue;
+    const url = URL.createObjectURL(f);
+    try {
+      const e = makeEntry(await loadImage(url), f.name || "Pasted screenshot", "mine");
+      S.entries.push(e); first = first || e;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  renderThumbs();
+  if (first) select(first);
+}
+
+/* ---------- model ---------- */
+function getSession(idx) {
+  if (!S.sessions[idx]) {
+    S.sessions[idx] = loadSession(idx);
+    S.sessions[idx].catch(() => { delete S.sessions[idx]; });
+  }
+  return S.sessions[idx];
+}
+async function loadSession(idx) {
+  const m = S.meta.models[idx];
+  const resp = await fetch(m.file);
+  if (!resp.ok) throw new Error(`Could not load ${m.file} (HTTP ${resp.status}).`);
+  const total = +resp.headers.get("content-length") || 0, reader = resp.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    parts.push(value); got += value.length;
+    setStatus(`Loading ${m.label}… ${total ? Math.round(100 * got / total) + "%" : (got / 1e6).toFixed(0) + " MB"}`);
+  }
+  const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  setStatus(`Starting ${m.label}…`);
+  return ort.InferenceSession.create(buf, { executionProviders: ["wasm"] });
+}
+
+function toTensor(imgData, mask) {
+  const [H, W] = S.meta.input_size, [gh, gw] = S.meta.hud_grid, { mean, std } = S.meta;
+  const d = imgData.data, out = new Float32Array(3 * H * W), plane = H * W;
+  for (let y = 0; y < H; y++) {
+    const my = Math.floor(y * gh / H);
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (mask && mask[my * gw + Math.floor(x * gw / W)]) continue;   // 0 = mean color after normalization
+      for (let c = 0; c < 3; c++) out[c * plane + i] = (d[i * 4 + c] / 255 - mean[c]) / std[c];
+    }
+  }
+  return new ort.Tensor("float32", out, [1, 3, H, W]);
+}
+
+async function infer(entry, mask, key) {
+  const k = S.modelIdx + "|" + key;
+  if (entry.cache[k]) return entry.cache[k];
+  const sess = await getSession(S.modelIdx);
+  const run = S.queue.then(async () => {                    // one run at a time
+    const t0 = performance.now();
+    const o = await sess.run({ image: toTensor(entry.input, mask) });
+    return [o, performance.now() - t0];
+  });
+  S.queue = run.catch(() => {});
+  const [out, ms] = await run;
+  const logits = Array.from(out.logits.data), [, , h, w] = out.cams.dims;
+  const mx = Math.max(...logits), ex = logits.map((v) => Math.exp(v - mx)), z = ex.reduce((a, b) => a + b, 0);
+  const res = { probs: ex.map((v) => v / z), cams: out.cams.data.slice(), h, w, ms, stages: [] };
+  for (const n of ["stage1", "stage2", "stage3"]) {
+    if (out[n]) res.stages.push({ data: out[n].data.slice(), h: out[n].dims[2], w: out[n].dims[3] });
+  }
+  res.pred = res.probs.indexOf(Math.max(...res.probs));
+  entry.cache[k] = res;
+  return res;
+}
+
+// Class map -> ReLU -> bilinear upsample to the HUD grid (align_corners=False) -> 0..1
+function camGrid(res, cls) {
+  const [gh, gw] = S.meta.hud_grid, { h, w, cams } = res, off = cls * h * w, g = new Float32Array(gh * gw);
+  let mx = 0;
+  for (let y = 0; y < gh; y++) {
+    const sy = Math.min(Math.max((y + 0.5) * h / gh - 0.5, 0), h - 1), y0 = Math.floor(sy), y1 = Math.min(y0 + 1, h - 1), fy = sy - y0;
+    for (let x = 0; x < gw; x++) {
+      const sx = Math.min(Math.max((x + 0.5) * w / gw - 0.5, 0), w - 1), x0 = Math.floor(sx), x1 = Math.min(x0 + 1, w - 1), fx = sx - x0;
+      const r = (a, b) => Math.max(cams[off + a * w + b], 0);
+      const v = (r(y0, x0) * (1 - fx) + r(y0, x1) * fx) * (1 - fy) + (r(y1, x0) * (1 - fx) + r(y1, x1) * fx) * fy;
+      g[y * gw + x] = v; if (v > mx) mx = v;
+    }
+  }
+  if (mx > 0) for (let i = 0; i < g.length; i++) g[i] /= mx;
+  return g;
+}
+
+/* ---------- analysis ---------- */
+function model() { return S.meta.models[S.modelIdx]; }
+function targetClass(normalPred) {
+  return S.hudTarget === "auto" ? normalPred : S.meta.classes.indexOf(S.hudTarget);
+}
+
+// kind: "full" (new image, model or replay: every step) or "short" (mode or HUD changed: fewer steps).
+// Each call gets a token; a newer call makes older ones stop.
+async function analyze(kind = "full") {
+  if (!S.cur) return;
+  const token = ++S.token;
+  stopPlayback();
+  try {
+    const e = S.cur, m = model(), base = m.union_masked ? S.union : null;
+    setStatus("Running the model…");
+    const normal = await infer(e, base, "normal");
+    const tc = targetClass(normal.pred), tname = S.meta.classes[tc];
+    let mask = base, key = "normal";
+    if (!m.union_masked && S.mode === "hud") { mask = S.hud[tname]; key = "hud:" + tname; }
+    if (!m.union_masked && S.mode === "union") { mask = S.union; key = "union"; }
+    if (!m.union_masked && S.mode === "random") {
+      if (!S.randMask || S.randFor !== tname) { S.randMask = shiftedMask(S.hud[tname]); S.randFor = tname; S.randId++; }
+      mask = S.randMask; key = "rand:" + S.randId;
+    }
+    const res = key === "normal" ? normal : await infer(e, mask, key);
+    if (token !== S.token) return;
+    S.last = { e, normal, res, mask, tc };
+    setStatus(`${m.label} ran in ${Math.round(res.ms)} ms.` + (S.stepMode ? " Replaying its steps." : ""));
+    if (S.stepMode) play(token, kind);
+    else { S.view = { kind: "final" }; showResult(false); draw(); }
+  } catch (err) {
+    console.error(err);
+    if (token === S.token) setStatus(err.message || String(err), true);
+  }
+}
+
+/* ---------- step-by-step replay ---------- */
+// Channels after each tapped stage, and in the last layer (ResNet-18 / EfficientNet-B0).
+const CHANNELS = { resnet18: [64, 128, 256, 512], efficientnet_b0: [24, 40, 112, 1280] };
+const STAGE_TEXT = [
+  ["Early layers", (n) => `${n} detectors, each checking a tiny patch for one simple thing: an edge at some angle, a change in color, fine texture. Brighter means a stronger response, averaged over all ${n}.`],
+  ["Middle layers", (n) => `${n} detectors that combine those edges into textures and repeated shapes, such as grass, metal or the strokes of text. Each one now sees a larger patch.`],
+  ["Deeper layers", (n) => `${n} detectors that respond to larger parts, such as a character, a weapon or a minimap.`],
+];
+
+// The replay is a list of steps. In Manual speed it waits for Next (→); otherwise it advances on a timer.
+const P = { active: false, steps: [], i: -1, token: 0, timer: null, barsAt: 0, verdictAt: 0 };
+
+function play(token, kind) {
+  const L = S.last, C = S.meta.classes, [H, W] = S.meta.input_size, pname = C[L.res.pred];
+  const steps = [];
+  const hidden = L.mask ? (model().union_masked ? "all HUD areas" : S.mode === "hud" ? `the ${C[L.tc]} HUD` :
+                 S.mode === "random" ? "a random patch the size of the HUD" : "all HUD areas") : null;
+  steps.push({ view: { kind: "input" }, title: "What the model sees",
+               sub: `${W}×${H} pixels` + (hidden ? `, ${hidden} hidden` : "") });
+  const ch = CHANNELS[model().arch] || CHANNELS.resnet18;
+  if (kind === "full") {
+    L.res.stages.forEach((st, i) => steps.push({
+      view: { kind: "stage", i }, legend: "activation", title: STAGE_TEXT[i][0],
+      sub: `${ch[i]} detectors, ${st.w}×${st.h} grid` }));
+  }
+  const barsAt = steps.length;
+  steps.push({ view: { kind: "coarse" }, legend: "evidence", title: "Last layer: evidence for each game",
+               sub: `${L.res.w}×${L.res.h} grid, shown for ${pname}` });
+  const verdictAt = steps.length;
+  steps.push({ view: { kind: "final" }, legend: "evidence", title: "Grad-CAM heatmap",
+               sub: `Evidence for ${pname}, smoothed` });
+  const hm = S.hud[C[L.tc]], area = maskArea(hm);
+  if (S.showHud && area > 0.002) {
+    const share = hudShare(L.res, L.tc);
+    steps.push({ view: { kind: "final" }, title: `The ${C[L.tc]} HUD`,
+                 sub: `${(100 * share).toFixed(1)}% of the heat, ${(100 * area).toFixed(1)}% of the screen` });
+  }
+  Object.assign(P, { active: true, steps, i: -1, token, barsAt, verdictAt });
+  showResult(true);
+  $("readout").classList.add("stepping"); $("frame").classList.add("live");
+  goStep(0);
+}
+
+function speedFactor() { return S.speed === "manual" ? 1 : +S.speed; }
+
+async function goStep(i) {
+  if (!P.active || P.token !== S.token) return;
+  clearTimeout(P.timer);
+  if (i >= P.steps.length) return finishPlayback();
+  i = Math.max(0, i);
+  const forward = i > P.i;
+  P.i = i;
+  const s = P.steps[i], n = P.steps.length;
+  const prog = $("progress");
+  if (prog.children.length !== n) prog.innerHTML = "<span></span>".repeat(n);
+  [...prog.children].forEach((el, k) => { el.style.background = k <= i ? `rgb(${jet(n > 1 ? k / (n - 1) : 1).join(",")})` : ""; });
+  $("capStep").textContent = `Step ${i + 1} of ${n}`; $("capTitle").textContent = s.title; $("capSub").textContent = s.sub;
+  setLegend(s.legend);
+  $("prevStep").disabled = i === 0;
+  $("nextStep").firstChild.textContent = i === n - 1 ? "Finish" : "Next";
+  setReveal(i >= P.barsAt, i >= P.verdictAt);
+  await transition(s.view, forward ? 420 * speedFactor() : 200);
+  if (!P.active || P.i !== i || P.token !== S.token) return;
+  if (S.speed !== "manual") P.timer = setTimeout(() => goStep(i + 1), 1500 * speedFactor());
+}
+
+function finishPlayback() {
+  if (!P.active) return;
+  P.active = false; clearTimeout(P.timer);
+  $("readout").classList.remove("stepping"); $("frame").classList.remove("live");
+  setReveal(true, true);
+  if (S.view.kind !== "final") { S.view = { kind: "final" }; draw(); }
+  if (S.last) setStatus(`${model().label} ran in ${Math.round(S.last.res.ms)} ms.`);
+}
+
+function stopPlayback() {
+  P.active = false; clearTimeout(P.timer); S.anim++;
+  $("readout").classList.remove("stepping"); $("frame").classList.remove("live");
+}
+
+function setLegend(kind) {
+  const l = $("legend");
+  if (!kind) { l.style.display = "none"; return; }
+  l.style.display = "flex";
+  const stops = kind === "activation" ? MAGMA : [0, 0.25, 0.5, 0.75, 1].map((v) => jet(v));
+  $("legBar").style.background = `linear-gradient(90deg, ${stops.map((c) => `rgb(${c.join(",")})`).join(",")})`;
+  $("legLo").textContent = kind === "activation" ? "weak" : "none";
+  $("legHi").textContent = kind === "activation" ? "strong" : "most";
+}
+
+async function transition(view, ms) {
+  const id = ++S.anim, cv = $("canvas"), from = document.createElement("canvas");
+  from.width = cv.width; from.height = cv.height;
+  from.getContext("2d").drawImage(cv, 0, 0);
+  S.view = view;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || ms <= 0) { draw(); return; }
+  const t0 = performance.now();
+  await new Promise((done) => {
+    const frame = (now) => {
+      if (id !== S.anim) return done();
+      const t = Math.min((now - t0) / ms, 1);
+      draw();
+      const g = cv.getContext("2d");
+      g.globalAlpha = 1 - t; g.drawImage(from, 0, 0, cv.width, cv.height); g.globalAlpha = 1;
+      if (t < 1) requestAnimationFrame(frame); else done();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+/* ---------- drawing ---------- */
+function jet(v) {
+  const c = (x) => Math.round(255 * Math.min(Math.max(x, 0), 1));
+  return [c(1.5 - Math.abs(4 * v - 3)), c(1.5 - Math.abs(4 * v - 2)), c(1.5 - Math.abs(4 * v - 1))];
+}
+const MAGMA = [[0, 0, 4], [59, 15, 112], [140, 41, 129], [222, 73, 104], [254, 159, 109], [252, 253, 191]];
+function magma(v) {
+  const x = Math.min(Math.max(v, 0), 1) * (MAGMA.length - 1), i = Math.min(Math.floor(x), MAGMA.length - 2), f = x - i;
+  return MAGMA[i].map((a, k) => Math.round(a + (MAGMA[i + 1][k] - a) * f));
+}
+
+function gridCanvas(w, h, fill) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"), id = g.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) id.data.set(fill(i), i * 4);
+  g.putImageData(id, 0, 0);
+  return c;
+}
+
+function drawMask(g, mask, W, H) {
+  const [gh, gw] = S.meta.hud_grid;
+  const mc = gridCanvas(gw, gh, (i) => mask[i] ? [...MEAN_RGB, 255] : [0, 0, 0, 0]);
+  g.imageSmoothingEnabled = false; g.drawImage(mc, 0, 0, W, H); g.imageSmoothingEnabled = true;
+}
+
+function drawOutline(g, m, W, H, dpr) {
+  const [gh, gw] = S.meta.hud_grid, cw = W / gw, ch = H / gh;
+  g.beginPath();
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    if (!m[y * gw + x]) continue;
+    const X = x * cw, Y = y * ch;
+    if (y === 0 || !m[(y - 1) * gw + x]) { g.moveTo(X, Y); g.lineTo(X + cw, Y); }
+    if (y === gh - 1 || !m[(y + 1) * gw + x]) { g.moveTo(X, Y + ch); g.lineTo(X + cw, Y + ch); }
+    if (x === 0 || !m[y * gw + x - 1]) { g.moveTo(X, Y); g.lineTo(X, Y + ch); }
+    if (x === gw - 1 || !m[y * gw + x + 1]) { g.moveTo(X + cw, Y); g.lineTo(X + cw, Y + ch); }
+  }
+  g.lineCap = "square";
+  g.strokeStyle = "rgba(0,0,0,.65)"; g.lineWidth = 4 * dpr; g.stroke();
+  g.strokeStyle = "#ffffff"; g.lineWidth = 2 * dpr; g.stroke();
+}
+
+function normalizeRobust(a) {
+  const s = Array.from(a).sort((x, y) => x - y);
+  const lo = s[Math.floor(0.02 * (s.length - 1))], hi = s[Math.floor(0.995 * (s.length - 1))];
+  return (v) => (hi > lo ? (v - lo) / (hi - lo) : 0);
+}
+
+function draw() {
+  const cv = $("canvas"), L = S.last, view = S.view;
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  if (!S.cur) return;
+  g.imageSmoothingQuality = "high";
+  const ready = L && L.e === S.cur;
+
+  if (ready && view.kind === "input") {            // the small image the model actually receives
+    g.imageSmoothingEnabled = false; g.drawImage(S.cur.inputCanvas, 0, 0, W, H); g.imageSmoothingEnabled = true;
+    if (L.mask) drawMask(g, L.mask, W, H);
+    return;
+  }
+  g.drawImage(S.cur.display, 0, 0, W, H);
+  if (!ready) return;
+  if (L.mask) drawMask(g, L.mask, W, H);
+
+  if (view.kind === "stage") {
+    const st = L.res.stages[view.i], norm = normalizeRobust(st.data);
+    g.fillStyle = "rgba(10,12,18,.55)"; g.fillRect(0, 0, W, H);
+    const c = gridCanvas(st.w, st.h, (i) => { const v = Math.min(Math.max(norm(st.data[i]), 0), 1); return [...magma(v), Math.round(255 * (0.25 + 0.7 * v))]; });
+    g.imageSmoothingEnabled = view.i > 0; g.drawImage(c, 0, 0, W, H); g.imageSmoothingEnabled = true;
+    return;
+  }
+
+  if (view.kind === "coarse") {
+    const { h: ch, w: cw, cams } = L.res, off = L.res.pred * ch * cw;
+    let mx = 0; for (let i = 0; i < ch * cw; i++) mx = Math.max(mx, cams[off + i]);
+    g.fillStyle = "rgba(10,12,18,.35)"; g.fillRect(0, 0, W, H);
+    const c = gridCanvas(cw, ch, (i) => { const v = mx > 0 ? Math.max(cams[off + i], 0) / mx : 0; return [...jet(v), Math.round(255 * (0.35 + 0.55 * v))]; });
+    g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, W, H); g.imageSmoothingEnabled = true;
+    g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 1 * dpr;
+    g.beginPath();
+    for (let x = 1; x < cw; x++) { g.moveTo(x * W / cw, 0); g.lineTo(x * W / cw, H); }
+    for (let y = 1; y < ch; y++) { g.moveTo(0, y * H / ch); g.lineTo(W, y * H / ch); }
+    g.stroke();
+    return;
+  }
+
+  // final view
+  const [gh, gw] = S.meta.hud_grid;
+  if (S.showHeat) {
+    const cam = camGrid(L.res, L.res.pred);
+    const c = gridCanvas(gw, gh, (i) => [...jet(cam[i]), Math.round(255 * S.opacity * (0.3 + 0.7 * cam[i]))]);
+    g.drawImage(c, 0, 0, W, H);
+  }
+  if (S.showHud) drawOutline(g, S.hud[S.meta.classes[L.tc]], W, H, dpr);
+}
+
+/* ---------- side panel ---------- */
+const pct = (p) => (100 * p).toFixed(1) + "%";
+
+function hudShare(res, tc) {
+  const hm = S.hud[S.meta.classes[tc]], cam = camGrid(res, res.pred);
+  let on = 0, all = 0; for (let i = 0; i < cam.length; i++) { all += cam[i]; if (hm[i]) on += cam[i]; }
+  return all ? on / all : 0;
+}
+
+let barTargets = [];
+function showResult(staged) {
+  const { normal, res, tc } = S.last, C = S.meta.classes, m = model();
+  const modeName = { normal: "Normal", hud: `${C[tc]} HUD hidden`, random: "Random patch hidden", union: "All HUD areas hidden" };
+  $("lead").textContent = m.union_masked ? "Prediction (all HUD areas hidden, as in training)" : `Prediction · ${modeName[S.mode]}`;
+  $("game").textContent = C[res.pred];
+  $("conf").textContent = pct(res.probs[res.pred]);
+  const changed = res !== normal;
+  $("was").innerHTML = changed
+    ? (res.pred === normal.pred
+        ? `Normal: <b>${pct(normal.probs[normal.pred])}</b>, now ${pct(res.probs[normal.pred])}`
+        : `Normal: <b>${C[normal.pred]}</b> at ${pct(normal.probs[normal.pred])}, now ${pct(res.probs[normal.pred])}`)
+    : "";
+  $("low").hidden = res.probs[res.pred] >= 0.6;
+
+  const top = res.probs.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]).slice(0, 3);
+  barTargets = top.map(([p]) => (100 * p).toFixed(1) + "%");
+  $("bars").innerHTML = top.map(([p, i]) =>
+    `<div class="bar"><span>${C[i]}</span><span>${pct(p)}</span><div class="track"><div class="fill"></div></div></div>`).join("");
+
+  const area = maskArea(S.hud[C[tc]]), share = hudShare(res, tc);
+  const facts = [];
+  if (area > 0.002) {
+    facts.push(`<p><b>${pct(share)}</b> of the heatmap is on the ${C[tc]} HUD, which covers <b>${pct(area)}</b> of the screen` +
+               ` (${(share / area).toFixed(2)}× its share).</p>`);
+  } else {
+    facts.push(`<p>${C[tc]} has almost no fixed HUD, so the model must use the scene itself.</p>`);
+  }
+  const eff = (S.meta.hud_effect_resnet18 || {})[C[tc]];
+  if (eff !== undefined) {
+    const pts = 100 * eff;
+    facts.push(`<p>On the test set, hiding the ${C[tc]} HUD cost the baseline ResNet-18 ` +
+               (Math.abs(pts) < 0.75 ? `<b>no more</b> than hiding a random patch.` :
+                `<b>${pts.toFixed(1)} points</b> more than hiding a random patch.`) + `</p>`);
+  }
+  if (S.cur.note) facts.push(`<p>Test image picked because its ${S.cur.note}.</p>`);
+  if (S.cur.cropped) facts.push(`<p>This ${S.cur.srcSize[0]}×${S.cur.srcSize[1]} image was center-cropped to 16:9.</p>`);
+  $("facts").innerHTML = facts.join("");
+  $("bars").classList.toggle("slow", staged);
+  if (staged) setReveal(false, false);
+  else { setReveal(true, true); $("readout").classList.remove("stepping"); }
+}
+function setReveal(bars, verdict) {
+  $("bars").classList.toggle("hidden-soft", !bars);
+  $("verdict").classList.toggle("hidden-soft", !verdict);
+  $("verdict").classList.toggle("gone", !verdict && P.active);
+  $("facts").classList.toggle("hidden-soft", !verdict);
+  const fills = document.querySelectorAll("#bars .fill");
+  if (bars) requestAnimationFrame(() => requestAnimationFrame(() => fills.forEach((f, i) => { f.style.width = barTargets[i]; })));
+  else fills.forEach((f) => { f.style.width = "0"; });
+}
+
+function setStatus(t, err = false) { const s = $("status"); s.textContent = t; s.classList.toggle("err", err); }
+
+/* ---------- UI wiring ---------- */
+function renderThumbs() {
+  const strip = $("strip");
+  strip.querySelectorAll(".tile:not(.add), .divider").forEach((n) => n.remove());
+  const tile = (e) => {
+    const b = document.createElement("button");
+    b.className = "tile";
+    b.innerHTML = `<img alt="" src="${e.thumb}"><span></span>`;
+    b.querySelector("span").textContent = e.name;
+    b.title = e.name; b.setAttribute("aria-label", e.name);
+    b.setAttribute("aria-current", e === S.cur ? "true" : "false");
+    b.onclick = () => select(e);
+    return b;
+  };
+  S.entries.filter((x) => x.group === "mine").forEach((e) => strip.appendChild(tile(e)));
+  const samples = S.entries.filter((x) => x.group === "samples");
+  if (samples.length) {
+    const d = document.createElement("div"); d.className = "divider"; d.textContent = "From the test set";
+    strip.appendChild(d);
+    samples.forEach((e) => strip.appendChild(tile(e)));
+  }
+}
+
+function select(e) {
+  S.cur = e; S.randMask = null; S.last = null; S.view = { kind: "final" };
+  $("empty").style.display = "none";
+  renderThumbs(); draw(); analyze("full");
+}
+
+function setMode(mode) {
+  if (model().union_masked && mode !== "normal") return;
+  if (mode === "random" && S.mode === "random") S.randMask = null;   // pressing again moves the patch
+  S.mode = mode;
+  document.querySelectorAll(".modes button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+  analyze("short");
+}
+
+function syncModelUI() {
+  const lock = model().union_masked;
+  document.querySelectorAll(".modes button").forEach((b) => { b.disabled = lock && b.dataset.mode !== "normal"; });
+  if (lock && S.mode !== "normal") {
+    S.mode = "normal";
+    document.querySelectorAll(".modes button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === "normal"));
+  }
+}
+
+function wire() {
+  document.querySelectorAll(".modes button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+  $("model").onchange = (ev) => { S.modelIdx = +ev.target.value; syncModelUI(); analyze("full"); };
+  $("hudTarget").onchange = (ev) => { S.hudTarget = ev.target.value; S.randMask = null; analyze("short"); };
+  $("replay").onclick = () => analyze("full");
+  $("stepMode").onchange = (ev) => {
+    S.stepMode = ev.target.checked;
+    if (!S.stepMode && S.last) {
+      stopPlayback(); S.view = { kind: "final" }; showResult(false); draw();
+      setStatus(`${model().label} ran in ${Math.round(S.last.res.ms)} ms.`);
+    }
+  };
+  $("speed").onchange = (ev) => {
+    S.speed = ev.target.value;
+    if (P.active && S.speed !== "manual") goStep(P.i + 1);
+    if (S.speed === "manual") clearTimeout(P.timer);
+  };
+  $("nextStep").onclick = () => goStep(P.i + 1);
+  $("prevStep").onclick = () => goStep(P.i - 1);
+  $("skipStep").onclick = () => finishPlayback();
+  $("showHeat").onchange = (ev) => { S.showHeat = ev.target.checked; draw(); };
+  $("showHud").onchange = (ev) => { S.showHud = ev.target.checked; draw(); };
+  $("opacity").oninput = (ev) => { S.opacity = +ev.target.value; draw(); };
+  $("file").onchange = (ev) => { addFiles([...ev.target.files]); ev.target.value = ""; };
+  window.addEventListener("resize", draw);
+  document.addEventListener("paste", (ev) => {
+    const files = [...(ev.clipboardData?.items || [])].filter((i) => i.type.startsWith("image/")).map((i) => i.getAsFile());
+    if (files.length) { ev.preventDefault(); addFiles(files); }
+  });
+  const st = $("stage");
+  ["dragenter", "dragover"].forEach((t) => document.addEventListener(t, (ev) => { ev.preventDefault(); st.classList.add("drag"); }));
+  document.addEventListener("dragleave", (ev) => { if (!ev.relatedTarget) st.classList.remove("drag"); });
+  document.addEventListener("drop", (ev) => { ev.preventDefault(); st.classList.remove("drag"); addFiles([...ev.dataTransfer.files]); });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.target.matches("select, input[type=range]") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.target.matches("input[type=checkbox]") && ev.key === " ") return;
+    const k = ev.key.toLowerCase();
+    if (k === "1" || k === "2") setMode(["normal", "hud"][+k - 1]);
+    else if (k === " ") { ev.preventDefault(); analyze("full"); }
+    else if (k === "h") $("showHeat").click();
+    else if (k === "o") $("showHud").click();
+    else if (k === "arrowright" && P.active) { ev.preventDefault(); goStep(P.i + 1); }
+    else if (k === "arrowleft" && P.active) { ev.preventDefault(); goStep(P.i - 1); }
+    else if (k === "escape" && P.active) finishPlayback();
+  });
+}
+
+async function init() {
+  wire();
+  if (location.protocol === "file:") {
+    setStatus("Open this page through a local server: run `python -m http.server 8000` in the demo folder, then go to http://localhost:8000/demo.html", true);
+    return;
+  }
+  if (typeof ort === "undefined") { setStatus("Could not load ONNX Runtime from cdn.jsdelivr.net. Check your internet connection and reload.", true); return; }
+  try {
+    const r = await fetch("meta.json");
+    if (!r.ok) throw new Error("meta.json not found. Run section 10 of the notebook first.");
+    S.meta = await r.json();
+  } catch (err) { setStatus(err.message, true); return; }
+  const M = S.meta, n = M.hud_grid[0] * M.hud_grid[1];
+  S.hud = Object.fromEntries(Object.entries(M.hud_masks).map(([k, v]) => [k, unpack(v, n)]));
+  S.union = unpack(M.union_mask, n);
+  if (!M.models.length) { setStatus("No models in meta.json. Run section 10 of the notebook first.", true); return; }
+  $("model").innerHTML = M.models.map((m, i) => `<option value="${i}">${m.label}</option>`).join("");
+  $("hudTarget").innerHTML = `<option value="auto">Predicted game</option>` + M.classes.map((c) => `<option>${c}</option>`).join("");
+  syncModelUI();
+  for (const s of M.samples) {
+    try { S.entries.push(makeEntry(await loadImage(s.file), s.label, "samples", s.note)); } catch (_) {}
+  }
+  renderThumbs();
+  setStatus("Ready. Drop, paste or pick a screenshot.");
+  getSession(0).then(() => { if (!S.cur) setStatus("Ready. Drop, paste or pick a screenshot."); }).catch((e) => setStatus(e.message, true));
+}
+init();
+</script>
+</body>
+</html>

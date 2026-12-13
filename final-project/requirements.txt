@@ -1,12 +1,25 @@
-torch>=2.0
-torchvision>=0.15
+# Tested with Python 3.13 on Windows 11, NVIDIA RTX 4050 Laptop GPU (6 GB).
+
+# 1) Install PyTorch with CUDA FIRST, using the command from https://pytorch.org/get-started/locally/
+#    (Stable, your OS, Pip, Python, your CUDA version). The project used CUDA 12.8:
+#      pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+#    A plain "pip install torch" can be used for a CPU-only build
+
+# 2) Then install the rest:
+#      pip install -r requirements.txt
+
+torch>=2.11.0
+torchvision>=0.26.0
 datasets
-imagehash
-numpy
-pandas
+huggingface-hub>=2.6.0
+imagehash>=4.3.2
 Pillow
-scikit-learn
-scipy
-matplotlib
-jupyter
-ipykernel
+numpy>=2.5.4
+pandas>=3.1.2
+scipy>=1.18.1
+scikit-learn>=1.9.1
+matplotlib>=3.11.2
+jupyter>=1.1.1
+ipykernel>=7.4.0
+onnx>=1.18.0
+onnxscript
