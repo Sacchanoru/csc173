@@ -346,5 +346,5 @@ To check whether these findings are a property of the data or a quirk of ResNet-
 - [x] HUD-masking tests: normal vs. HUD masked vs. random-mask control
 - [x] Optional: model trained with HUDs masked
 - [x] Optional: EfficientNet-B0 comparison
-- [ ] Record 5-min demo video
-- [ ] Write complete README.md with results
+- [x] Record 5-min demo video
+- [x] Write complete README.md with results
